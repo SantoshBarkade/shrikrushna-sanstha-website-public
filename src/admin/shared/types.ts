@@ -1,0 +1,16 @@
+export type AdminTab =
+  | 'dashboard'
+  | 'homepage'
+  | 'inbox'
+  | 'volunteers'
+  | 'officials'
+  | 'videos'
+  | 'gallery'
+  | 'initiatives'
+  | 'events'
+  | 'news'
+  | 'reports'
+  | 'schemes'
+  | 'pages'
+  | 'media'
+  | 'settings';

@@ -1,0 +1,277 @@
+import React, { useState, useRef } from 'react';
+import { useSanstha } from '../../context/SansthaContext';
+import { EventItem, EventStatus, CategoryKey } from '../../types';
+import { EventFormSnapshot } from './eventsFormTypes';
+import { executeSaveEvent } from './saveEventAction';
+import { useConfirm } from '../shared/useConfirm';
+
+interface UseEventsFormProps {
+  lang: 'mr' | 'en';
+  showToast: (msg: string) => void;
+}
+
+export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
+  const { confirmDiscard } = useConfirm();
+  const { state, addEvent, updateEvent } = useSanstha();
+
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const initialEventRef = useRef<EventFormSnapshot | null>(null);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventTitleEn, setEventTitleEn] = useState('');
+  const [eventCategory, setEventCategory] = useState<CategoryKey>('शिक्षण');
+  const [eventStartDate, setEventStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [eventEndDate, setEventEndDate] = useState('');
+  const [eventDateTextMr, setEventDateTextMr] = useState('');
+  const [eventDateTextEn, setEventDateTextEn] = useState('');
+  const [eventTime, setEventTime] = useState('');
+  const [eventVenue, setEventVenue] = useState('नादरपूर, ता. कन्नड');
+  const [eventVenueEn, setEventVenueEn] = useState('Nadarpur, Tahsil Kannad');
+  const [eventStatus, setEventStatus] = useState<EventStatus>('upcoming');
+  const [eventSummary, setEventSummary] = useState('');
+  const [eventSummaryEn, setEventSummaryEn] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
+  const [eventDescriptionEn, setEventDescriptionEn] = useState('');
+  const [eventCoverUrl, setEventCoverUrl] = useState('');
+  const [eventExtraImages, setEventExtraImages] = useState<string[]>([]);
+  const [eventExtraUrlInput, setEventExtraUrlInput] = useState('');
+  const [eventIsFeatured, setEventIsFeatured] = useState(false);
+  const [eventPublished, setEventPublished] = useState(true);
+  const [eventDisplayOrder, setEventDisplayOrder] = useState<number>(0);
+  const [isSavingEvent, setIsSavingEvent] = useState(false);
+  const [isUploadingEventCover, setIsUploadingEventCover] = useState(false);
+  const [eventCoverUploadProgress, setEventCoverUploadProgress] = useState(0);
+  const [eventCoverUploadError, setEventCoverUploadError] = useState<string | null>(null);
+  const [isUploadingEventPhoto, setIsUploadingEventPhoto] = useState(false);
+  const [eventPhotoUploadProgress, setEventPhotoUploadProgress] = useState(0);
+  const [eventPhotoUploadError, setEventPhotoUploadError] = useState<string | null>(null);
+
+  const resetEventForm = () => {
+    setEditingEventId(null);
+    initialEventRef.current = null;
+    setEventTitle('');
+    setEventTitleEn('');
+    setEventCategory('शिक्षण');
+    setEventStartDate(new Date().toISOString().split('T')[0]);
+    setEventEndDate('');
+    setEventDateTextMr('');
+    setEventDateTextEn('');
+    setEventTime('');
+    setEventVenue('नादरपूर, ता. कन्नड');
+    setEventVenueEn('Nadarpur, Tahsil Kannad');
+    setEventStatus('upcoming');
+    setEventSummary('');
+    setEventSummaryEn('');
+    setEventDescription('');
+    setEventDescriptionEn('');
+    setEventCoverUrl('');
+    setEventCoverUploadProgress(0);
+    setEventCoverUploadError(null);
+    setEventExtraImages([]);
+    setEventExtraUrlInput('');
+    setEventPhotoUploadProgress(0);
+    setEventPhotoUploadError(null);
+    setEventIsFeatured(false);
+    setEventPublished(true);
+    setEventDisplayOrder(0);
+  };
+
+  const isEventDirty = (): boolean => {
+    if (!editingEventId || !initialEventRef.current) return false;
+    const b = initialEventRef.current;
+    return (
+      eventTitle !== b.eventTitle ||
+      eventTitleEn !== b.eventTitleEn ||
+      eventCategory !== b.eventCategory ||
+      eventStartDate !== b.eventStartDate ||
+      eventEndDate !== b.eventEndDate ||
+      eventDateTextMr !== b.eventDateTextMr ||
+      eventDateTextEn !== b.eventDateTextEn ||
+      eventTime !== b.eventTime ||
+      eventVenue !== b.eventVenue ||
+      eventVenueEn !== b.eventVenueEn ||
+      eventStatus !== b.eventStatus ||
+      eventSummary !== b.eventSummary ||
+      eventSummaryEn !== b.eventSummaryEn ||
+      eventDescription !== b.eventDescription ||
+      eventDescriptionEn !== b.eventDescriptionEn ||
+      eventCoverUrl !== b.eventCoverUrl ||
+      eventIsFeatured !== b.eventIsFeatured ||
+      eventPublished !== b.eventPublished ||
+      eventDisplayOrder !== b.eventDisplayOrder
+    );
+  };
+
+  const startEditEvent = async (item: EventItem) => {
+    if (editingEventId && editingEventId !== item.id && isEventDirty()) {
+      const ok = await confirmDiscard(lang);
+      if (!ok) return;
+    }
+    initialEventRef.current = {
+      eventTitle: item.title,
+      eventTitleEn: item.titleEn || '',
+      eventCategory: item.category,
+      eventStartDate: item.startDate || new Date().toISOString().split('T')[0],
+      eventEndDate: item.endDate || '',
+      eventDateTextMr: item.eventDateTextMr || '',
+      eventDateTextEn: item.eventDateTextEn || '',
+      eventTime: item.eventTime || '',
+      eventVenue: item.venue || 'नादरपूर, ता. कन्नड',
+      eventVenueEn: item.venueEn || 'Nadarpur, Tahsil Kannad',
+      eventStatus: item.status || 'upcoming',
+      eventSummary: item.summary,
+      eventSummaryEn: item.summaryEn || '',
+      eventDescription: item.description || '',
+      eventDescriptionEn: item.descriptionEn || '',
+      eventCoverUrl: item.coverImageUrl || '',
+      eventIsFeatured: Boolean(item.isFeatured),
+      eventPublished: item.published !== false,
+      eventDisplayOrder: item.displayOrder || 0,
+    };
+    setEditingEventId(item.id);
+    setEventTitle(item.title);
+    setEventTitleEn(item.titleEn || '');
+    setEventCategory(item.category);
+    setEventStartDate(item.startDate || new Date().toISOString().split('T')[0]);
+    setEventEndDate(item.endDate || '');
+    setEventDateTextMr(item.eventDateTextMr || '');
+    setEventDateTextEn(item.eventDateTextEn || '');
+    setEventTime(item.eventTime || '');
+    setEventVenue(item.venue || 'नादरपूर, ता. कन्नड');
+    setEventVenueEn(item.venueEn || 'Nadarpur, Tahsil Kannad');
+    setEventStatus(item.status || 'upcoming');
+    setEventSummary(item.summary);
+    setEventSummaryEn(item.summaryEn || '');
+    setEventDescription(item.description || '');
+    setEventDescriptionEn(item.descriptionEn || '');
+    setEventCoverUrl(item.coverImageUrl || '');
+    setEventCoverUploadError(null);
+    setEventCoverUploadProgress(0);
+    const photoUrls = (item.photos || [])
+      .map((p: any) =>
+        typeof p === 'string' ? p : p.imageUrl || p.image_url || p.photo_url || p.url || ''
+      )
+      .filter(Boolean);
+    setEventExtraImages(photoUrls);
+    setEventExtraUrlInput('');
+    setEventPhotoUploadError(null);
+    setEventPhotoUploadProgress(0);
+    setEventIsFeatured(Boolean(item.isFeatured));
+    setEventPublished(item.published !== false);
+    setEventDisplayOrder(item.displayOrder || 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEditEvent = async () => {
+    if (isEventDirty()) {
+      const ok = await confirmDiscard(lang);
+      if (!ok) return;
+    }
+    resetEventForm();
+  };
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSavingEvent) return;
+
+    setIsSavingEvent(true);
+    try {
+      await executeSaveEvent({
+        lang,
+        editingEventId,
+        existingEvents: state.events,
+        eventTitle,
+        eventTitleEn,
+        eventCategory,
+        eventStartDate,
+        eventEndDate,
+        eventDateTextMr,
+        eventDateTextEn,
+        eventTime,
+        eventVenue,
+        eventVenueEn,
+        eventStatus,
+        eventSummary,
+        eventSummaryEn,
+        eventDescription,
+        eventDescriptionEn,
+        eventCoverUrl,
+        eventExtraImages,
+        eventIsFeatured,
+        eventPublished,
+        eventDisplayOrder,
+        addEvent,
+        updateEvent,
+        showToast,
+        resetEventForm,
+      });
+    } finally {
+      setIsSavingEvent(false);
+    }
+  };
+
+  return {
+    editingEventId,
+    eventTitle,
+    setEventTitle,
+    eventTitleEn,
+    setEventTitleEn,
+    eventCategory,
+    setEventCategory,
+    eventStatus,
+    setEventStatus,
+    eventStartDate,
+    setEventStartDate,
+    eventEndDate,
+    setEventEndDate,
+    eventTime,
+    setEventTime,
+    eventDateTextMr,
+    setEventDateTextMr,
+    eventDateTextEn,
+    setEventDateTextEn,
+    eventVenue,
+    setEventVenue,
+    eventVenueEn,
+    setEventVenueEn,
+    eventSummary,
+    setEventSummary,
+    eventSummaryEn,
+    setEventSummaryEn,
+    eventDescription,
+    setEventDescription,
+    eventDescriptionEn,
+    setEventDescriptionEn,
+    eventCoverUrl,
+    setEventCoverUrl,
+    isUploadingEventCover,
+    setIsUploadingEventCover,
+    eventCoverUploadProgress,
+    setEventCoverUploadProgress,
+    eventCoverUploadError,
+    setEventCoverUploadError,
+    eventExtraImages,
+    setEventExtraImages,
+    eventExtraUrlInput,
+    setEventExtraUrlInput,
+    isUploadingEventPhoto,
+    setIsUploadingEventPhoto,
+    eventPhotoUploadProgress,
+    setEventPhotoUploadProgress,
+    eventPhotoUploadError,
+    setEventPhotoUploadError,
+    eventPublished,
+    setEventPublished,
+    eventIsFeatured,
+    setEventIsFeatured,
+    eventDisplayOrder,
+    setEventDisplayOrder,
+    isSavingEvent,
+    resetEventForm,
+    startEditEvent,
+    isEventDirty,
+    handleCancelEditEvent,
+    handleSaveEvent,
+  };
+}
+
+export type EventsFormHandle = ReturnType<typeof useEventsForm>;

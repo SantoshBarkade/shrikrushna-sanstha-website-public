@@ -1,0 +1,32 @@
+# ==============================================================================
+# SHRIKRUSHNA SANSKRUTIK VA GRAMIN VIKAS SANSTHA, NADARPUR
+# Backend Directory Protection (.htaccess)
+# ==============================================================================
+
+# Disable directory browsing across the backend directory tree
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+# ------------------------------------------------------------------------------
+# 1. Deny direct access to sensitive configuration, database & script files
+# ------------------------------------------------------------------------------
+<FilesMatch "(?i)^(\.env|\.env\..*|\.git.*|\.htaccess|\.htpasswd|composer\..*|.*\.(sql|ini|log|bak|sh|bat|cmd|ps1|yml|yaml|md|json|lock))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule mod_access_compat.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# ------------------------------------------------------------------------------
+# 2. Block direct web access to internal backend directories
+# (config, database, migrations, bin, reports, src, resources)
+# Note: api/ and uploads/ remain accessible.
+# ------------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(bin|config|database|migrations|reports|src|resources)(/.*)?$ - [F,L,NC]
+</IfModule>

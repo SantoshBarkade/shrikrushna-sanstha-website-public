@@ -1,0 +1,41 @@
+import type { ContactInfo, SansthaState } from '../types/index.ts';
+
+export const EMPTY_CONTACT_INFO: ContactInfo = {
+  phone: '',
+  phoneEn: '',
+  email: '',
+  address: '',
+  addressEn: '',
+  taluka: '',
+  talukaEn: '',
+  district: '',
+  districtEn: '',
+  state: '',
+  stateEn: '',
+  visitingHours: '',
+  visitingHoursEn: '',
+  regNoMr: '',
+  regNoEn: '',
+  secretaryNameMr: '',
+  secretaryNameEn: '',
+  mapEmbedUrl: '',
+  legal80gNo: '',
+  legal12aNo: '',
+  darpanId: '',
+  isVerifiedPlaceholder: false,
+};
+
+export const EMPTY_SANSTHA_STATE: SansthaState = {
+  officials: [],
+  initiatives: [],
+  events: [],
+  albums: [],
+  gallery: [],
+  videos: [],
+  reports: [],
+  announcements: [],
+  governmentSchemes: [],
+  contactInfo: EMPTY_CONTACT_INFO,
+  sitePages: [],
+  pageSections: [],
+};

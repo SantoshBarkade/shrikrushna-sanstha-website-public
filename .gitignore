@@ -1,0 +1,18 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+*.handoff*
+.client_admin_handoff*
+release/
+
+# User-uploaded media
+backend-php-mysql/uploads/
+uploads/
+
+# Local environment notes
+/query

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!--
+    SHRIKRUSHNA SANSKRUTIK VA GRAMIN VIKAS SANSTHA, NADARPUR
+    Production Sitemap
+    
+    NOTE ON ROUTING & SEARCH ENGINES:
+    This application utilizes hash-based client-side routing (/#/...). Per RFC 3986
+    and web crawler specifications (Googlebot, Bingbot), fragment identifiers (#)
+    are evaluated solely on the client and are stripped before HTTP requests reach the server.
+    Therefore, individual hash views cannot be indexed independently in an XML sitemap.
+    The single canonical entry point for search engine indexing is the root URL below.
+
+    DOMAIN CONFIGURATION:
+    Update the domain below if deploying under a different domain name.
+  -->
+  <url>
+    <loc>https://shrikrushnasanstha.org/</loc>
+    <lastmod>2026-11-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
