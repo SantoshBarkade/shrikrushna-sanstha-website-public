@@ -498,7 +498,7 @@ export const AboutView: React.FC = () => {
         </div>
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16 sm:space-y-24">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12 sm:space-y-20">
         {/* 2. Hero Section ("आमच्याविषयी" — Editorial Split Layout with Layered Depth) */}
         <section className="relative">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -510,9 +510,9 @@ export const AboutView: React.FC = () => {
               className="lg:col-span-7 space-y-5 text-left"
             >
               {/* Institution Emblem Pill */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-2xs text-xs font-serif font-bold text-[#0868C9]">
-                <span className="w-2 h-2 rounded-full bg-[#E52E3D]" />
-                <span>
+              <div className="inline-flex items-center gap-2 max-w-full min-w-0 px-3.5 py-1.5 rounded-xl sm:rounded-full bg-white border border-slate-200 shadow-2xs text-xs font-serif font-bold text-[#0868C9]">
+                <span className="w-2 h-2 rounded-full bg-[#E52E3D] shrink-0" />
+                <span className="min-w-0 break-words leading-snug">
                   {heroBadge
                     ? `${lang === 'mr' ? '॥ श्रीकृष्णाय नमः ॥ • ' : ''}${heroBadge}`
                     : (lang === 'mr' ? '॥ श्रीकृष्णाय नमः ॥ • अधिकृत संस्था परिचय' : 'Official Institutional Overview')}
@@ -634,9 +634,9 @@ export const AboutView: React.FC = () => {
             <motion.div
               initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.5 }}
-              className="bg-gradient-to-r from-[#061A3C] via-[#092B60] to-[#061A3C] rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl border border-slate-700/60 text-white relative overflow-hidden"
+              className="bg-gradient-to-r from-[#061A3C] via-[#092B60] to-[#061A3C] rounded-3xl p-5 sm:p-8 lg:p-10 shadow-2xl border border-slate-700/60 text-white relative overflow-hidden"
             >
               {/* Luminous Ambient Light Radial Overlays (Fast GPU composition) */}
               <div className="absolute top-0 right-1/4 w-80 h-40 bg-[radial-gradient(ellipse_at_center,rgba(8,104,201,0.22)_0%,transparent_70%)] pointer-events-none" />
@@ -714,7 +714,7 @@ export const AboutView: React.FC = () => {
         )}
 
         {/* 4. Institutional Genesis & Story ("संस्थेची स्थापना व प्रेरणादायी पार्श्वभूमी") */}
-        <section className="bg-white rounded-3xl p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-200/90 relative overflow-hidden">
+        <section className="bg-white rounded-3xl p-5 sm:p-10 lg:p-12 shadow-xl border border-slate-200/90 relative overflow-hidden">
           {/* Subtle background ambient radial gradient */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(ellipse_at_top_right,rgba(235,243,250,0.6)_0%,transparent_70%)] pointer-events-none" />
 
@@ -1018,7 +1018,7 @@ export const AboutView: React.FC = () => {
         </section>
 
         {/* 7. Government Welfare Schemes Facilitation Section */}
-        <section className="bg-gradient-to-r from-[#061A3C] via-[#092B60] to-[#061A3C] text-white rounded-3xl p-6 sm:p-10 lg:p-12 shadow-2xl space-y-6 text-left relative overflow-hidden">
+        <section className="bg-gradient-to-r from-[#061A3C] via-[#092B60] to-[#061A3C] text-white rounded-3xl p-5 sm:p-10 lg:p-12 shadow-2xl space-y-6 text-left relative overflow-hidden">
           {/* Subtle luminous ambient radial glow (GPU-efficient) */}
           <div className="absolute top-0 right-0 w-80 h-80 bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.12)_0%,transparent_70%)] pointer-events-none" />
 
@@ -1256,7 +1256,7 @@ export const AboutView: React.FC = () => {
 
         {/* 10. Closing Call to Action Banner (Pre-Footer Transition) */}
         <section className="pt-2">
-          <div className="relative rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-r from-[#051838] via-[#093374] to-[#051838] p-6 sm:p-10 lg:p-12 border border-slate-700/60 text-white text-left">
+          <div className="relative rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-r from-[#051838] via-[#093374] to-[#051838] p-5 sm:p-10 lg:p-12 border border-slate-700/60 text-white text-left">
             {/* Luminous radial glow (GPU-efficient) */}
             <div className="absolute -top-12 -left-12 w-72 h-72 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.15)_0%,transparent_70%)] pointer-events-none" />
             <div className="absolute -bottom-12 -right-12 w-72 h-72 bg-[radial-gradient(ellipse_at_center,rgba(8,104,201,0.22)_0%,transparent_70%)] pointer-events-none" />

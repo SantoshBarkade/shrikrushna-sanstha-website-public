@@ -109,9 +109,9 @@ export const OfficialsView: React.FC = () => {
             className="space-y-4 text-left max-w-4xl"
           >
             {/* Institutional Pill */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-2xs text-xs font-serif font-bold text-[#0868C9]">
-              <span className="w-2 h-2 rounded-full bg-[#E52E3D]" />
-              <span>
+            <div className="inline-flex items-center gap-2 max-w-full min-w-0 px-3.5 py-1.5 rounded-xl sm:rounded-full bg-white border border-slate-200 shadow-2xs text-xs font-serif font-bold text-[#0868C9]">
+              <span className="w-2 h-2 rounded-full bg-[#E52E3D] shrink-0" />
+              <span className="min-w-0 break-words leading-snug">
                 {lang === 'mr'
                   ? '॥ श्रीकृष्णाय नमः ॥ • अधिकृत विश्वस्त व कार्यकारी मंडळ'
                   : 'Official Board of Trustees & Executive Leadership'}
@@ -135,20 +135,20 @@ export const OfficialsView: React.FC = () => {
             </p>
 
             {/* Statutory Compliance & Base Badges */}
-            <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-slate-700">
+            <div className="pt-2 flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs">
+              <div className="inline-flex items-center gap-2 max-w-full min-w-0 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-slate-700">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-semibold text-slate-900">{regNumber}</span>
+                <span className="font-semibold text-slate-900 min-w-0 break-words">{regNumber}</span>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-slate-700">
+              <div className="inline-flex items-center gap-2 max-w-full min-w-0 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-slate-700">
                 <MapPin className="w-4 h-4 text-[#0868C9] shrink-0" />
-                <span className="truncate">{headquartersLocation}</span>
+                <span className="min-w-0 break-words leading-snug">{headquartersLocation}</span>
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-50/80 border border-blue-100 text-[#0868C9] font-semibold">
+              <div className="inline-flex items-center gap-2 max-w-full min-w-0 px-3.5 py-2 rounded-xl bg-blue-50/80 border border-blue-100 text-[#0868C9] font-semibold">
                 <Users className="w-4 h-4 text-[#0868C9] shrink-0" />
-                <span>
+                <span className="min-w-0 break-words">
                   {publishedOfficials.length}{' '}
                   {lang === 'mr' ? 'सक्रिय विश्वस्त व पदाधिकारी' : 'Active Executive Trustees'}
                 </span>

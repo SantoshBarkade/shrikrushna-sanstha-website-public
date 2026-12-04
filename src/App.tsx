@@ -134,7 +134,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#1E293B] font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#1E293B] font-sans antialiased overflow-x-clip">
       <SeoManager />
 
       {/* Accessible Skip to Main Content Link (WCAG 2.2 SC 2.4.1 Bypass Blocks) */}

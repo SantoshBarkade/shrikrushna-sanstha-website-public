@@ -204,15 +204,15 @@ export const HomeOverview: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-16 sm:space-y-24 pb-10 bg-gradient-to-b from-[#F4F1E8] via-[#F8FBFE] to-white">
+    <div className="space-y-12 sm:space-y-20 pb-10 bg-gradient-to-b from-[#F4F1E8] via-[#F8FBFE] to-white">
       <section ref={statsSectionRef} className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-2">
         <div className={`grid grid-cols-1 ${homeStatCards.length > 0 ? 'lg:grid-cols-12' : 'max-w-3xl mx-auto'} gap-5 items-stretch`}>
           {homeStatCards.length > 0 && (
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="lg:col-span-8 relative overflow-hidden rounded-[28px] p-6 sm:p-10 text-white shadow-[0_24px_70px_rgba(7,29,67,0.28)] bg-[#071D43]"
+              viewport={{ once: true, amount: 'some' }}
+              className="lg:col-span-8 relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-10 text-white shadow-[0_24px_70px_rgba(7,29,67,0.28)] bg-[#071D43]"
             >
               <div className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(circle_at_80%_0%,rgba(56,189,248,0.45),transparent_42%),radial-gradient(circle_at_0%_100%,rgba(16,185,129,0.25),transparent_36%)]" />
               <div className={`relative z-10 grid ${
@@ -273,7 +273,7 @@ export const HomeOverview: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
+            viewport={{ once: true, amount: 'some' }}
             className={`${homeStatCards.length > 0 ? 'lg:col-span-4' : 'col-span-1'} rounded-[28px] p-6 sm:p-7 bg-white/90 backdrop-blur-md border border-white shadow-xl flex flex-col justify-between`}
           >
             <div className="space-y-3">
@@ -322,7 +322,7 @@ export const HomeOverview: React.FC = () => {
                 type="button"
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+                viewport={{ once: true, amount: 'some' }}
                 transition={{ delay: index * 0.08 }}
                 onClick={() => {
                   setCurrentRoute(card.route);
@@ -347,12 +347,12 @@ export const HomeOverview: React.FC = () => {
       </section>
 
       <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-[32px] p-6 sm:p-10 lg:p-12 bg-white shadow-[0_20px_60px_rgba(7,29,67,0.08)] border border-slate-200/80 overflow-hidden relative">
+        <div className="rounded-[24px] sm:rounded-[32px] p-5 sm:p-10 lg:p-12 bg-white shadow-[0_20px_60px_rgba(7,29,67,0.08)] border border-slate-200/80 overflow-hidden relative">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10">
             <motion.div
               initial={{ opacity: 0, x: -24 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               className="lg:col-span-5"
             >
               <button
@@ -411,7 +411,7 @@ export const HomeOverview: React.FC = () => {
             <motion.div
               initial={{ opacity: 0, x: 24 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               className="lg:col-span-7 space-y-4"
             >
               <div className="inline-flex items-center gap-2 text-[#0868C9] font-bold text-sm uppercase tracking-wider">
@@ -484,7 +484,7 @@ export const HomeOverview: React.FC = () => {
               key={news.id}
               initial={{ opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{ delay: idx * 0.1 }}
               whileHover={{ y: -6 }}
               onClick={() => {
@@ -545,9 +545,9 @@ export const HomeOverview: React.FC = () => {
                 key={sec.id}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
+                viewport={{ once: true, amount: 'some' }}
                 transition={{ delay: idx * 0.1 }}
-                className="bg-white rounded-3xl p-6 sm:p-10 lg:p-12 shadow-[0_16px_50px_rgba(7,29,67,0.06)] border border-slate-200/80 overflow-hidden"
+                className="bg-white rounded-3xl p-5 sm:p-10 lg:p-12 shadow-[0_16px_50px_rgba(7,29,67,0.06)] border border-slate-200/80 overflow-hidden"
               >
                 <div
                   className={`grid grid-cols-1 ${
@@ -595,8 +595,8 @@ export const HomeOverview: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="relative overflow-hidden rounded-[32px] p-6 sm:p-10 lg:p-12 text-white bg-[#051838] shadow-2xl"
+          viewport={{ once: true, amount: 'some' }}
+          className="relative overflow-hidden rounded-[24px] sm:rounded-[32px] p-5 sm:p-10 lg:p-12 text-white bg-[#051838] shadow-2xl"
         >
           <div className="absolute inset-0 pointer-events-none opacity-70 bg-[radial-gradient(circle_at_0%_50%,rgba(16,185,129,0.18),transparent_34%),radial-gradient(circle_at_100%_80%,rgba(8,104,201,0.3),transparent_40%)]" />
           <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -613,7 +613,7 @@ export const HomeOverview: React.FC = () => {
                 setCurrentRoute('contact');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 bg-[#E52E3D] hover:bg-[#C92033] text-white font-bold rounded-full shadow-lg cursor-pointer w-full md:w-auto"
+              className="inline-flex items-center justify-center gap-2.5 px-7 sm:px-8 py-3.5 bg-[#E52E3D] hover:bg-[#C92033] text-white font-bold rounded-full shadow-lg cursor-pointer w-full md:w-auto shrink-0 whitespace-nowrap"
             >
               <Phone className="w-4 h-4" />
               <span>{lang === 'mr' ? 'संपर्क साधा' : 'Contact Us'}</span>

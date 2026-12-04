@@ -91,7 +91,7 @@ export const Footer: React.FC = () => {
   ];
 
   return (
-    <footer className="bg-gradient-to-b from-[#04122a] via-[#061D43] to-[#020914] text-slate-200 pt-14 sm:pt-18 pb-10 relative overflow-hidden">
+    <footer className="bg-gradient-to-b from-[#04122a] via-[#061D43] to-[#020914] text-slate-200 pt-12 sm:pt-18 pb-20 sm:pb-10 relative overflow-hidden">
       {/* Luminous Top Contour Hairline */}
       <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#0868C9]/70 via-[#E52E3D]/50 to-transparent" />
 
@@ -160,46 +160,49 @@ export const Footer: React.FC = () => {
             )}
           </div>
 
-          {/* Column 2: महत्त्वाचे दुवे (Desktop: lg:col-span-2, Tablet: order-3, Mobile: order-2) */}
-          <div className="order-2 md:order-3 lg:order-2 lg:col-span-2 space-y-3">
-            <h3 className="font-serif font-bold text-base text-white tracking-wide mb-3 sm:mb-4">
-              {lang === 'mr' ? 'महत्त्वाचे दुवे' : 'Important Links'}
-            </h3>
-            <ul className="space-y-2 text-xs sm:text-[13.5px]">
-              {quickLinks.map(([route, labelMr, labelEn]) => (
-                <li key={route}>
-                  <button
-                    onClick={() => handleNav(route)}
-                    className="group flex items-center gap-2 text-slate-300 hover:text-white transition-colors cursor-pointer text-left py-0.5 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded focus:text-white"
-                  >
-                    <span className="text-[#38BDF8] group-hover:translate-x-1 transition-transform text-xs font-bold shrink-0">
-                      ›
-                    </span>
-                    <span className="leading-snug">{lang === 'mr' ? labelMr : labelEn}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Columns 2 & 3 Group (Mobile: 2-up compact grid, Tablet: spans row 2 as 2 cols, Desktop: lg:col-span-5 matching 2+3 proportions) */}
+          <div className="order-2 md:order-3 md:col-span-2 lg:order-2 lg:col-span-5 grid grid-cols-2 lg:grid-cols-5 gap-6 sm:gap-8 lg:gap-8 xl:gap-10">
+            {/* Column 2: महत्त्वाचे दुवे */}
+            <div className="lg:col-span-2 space-y-2.5 sm:space-y-3">
+              <h3 className="font-serif font-bold text-sm sm:text-base text-white tracking-wide mb-2.5 sm:mb-4">
+                {lang === 'mr' ? 'महत्त्वाचे दुवे' : 'Important Links'}
+              </h3>
+              <ul className="space-y-1 sm:space-y-2 text-xs sm:text-[13.5px]">
+                {quickLinks.map(([route, labelMr, labelEn]) => (
+                  <li key={route}>
+                    <button
+                      onClick={() => handleNav(route)}
+                      className="group flex items-center gap-2 text-slate-300 hover:text-white transition-colors cursor-pointer text-left py-1.5 md:py-0.5 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded focus:text-white"
+                    >
+                      <span className="text-[#38BDF8] group-hover:translate-x-1 transition-transform text-xs font-bold shrink-0">
+                        ›
+                      </span>
+                      <span className="leading-snug">{lang === 'mr' ? labelMr : labelEn}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-          {/* Column 3: पारदर्शकता व अहवाल (Desktop: lg:col-span-3, Tablet: order-4, Mobile: order-3) */}
-          <div className="order-3 md:order-4 lg:order-3 lg:col-span-3 space-y-3">
-            <h3 className="font-serif font-bold text-base text-white tracking-wide mb-3 sm:mb-4">
-              {lang === 'mr' ? 'पारदर्शकता व अहवाल' : 'Transparency & Reports'}
-            </h3>
-            <ul className="space-y-3 text-xs sm:text-[13.5px]">
-              {transparencyLinks.map(([route, labelMr, labelEn, Icon]) => (
-                <li key={route + labelEn}>
-                  <button
-                    onClick={() => handleNav(route)}
-                    className="group flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer text-left py-0.5 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded focus:text-white"
-                  >
-                    <Icon className="w-4 h-4 text-[#38BDF8] shrink-0 group-hover:scale-110 transition-transform" />
-                    <span className="leading-snug">{lang === 'mr' ? labelMr : labelEn}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {/* Column 3: पारदर्शकता व अहवाल */}
+            <div className="lg:col-span-3 space-y-2.5 sm:space-y-3">
+              <h3 className="font-serif font-bold text-sm sm:text-base text-white tracking-wide mb-2.5 sm:mb-4">
+                {lang === 'mr' ? 'पारदर्शकता व अहवाल' : 'Transparency & Reports'}
+              </h3>
+              <ul className="space-y-1.5 sm:space-y-3 text-xs sm:text-[13.5px]">
+                {transparencyLinks.map(([route, labelMr, labelEn, Icon]) => (
+                  <li key={route + labelEn}>
+                    <button
+                      onClick={() => handleNav(route)}
+                      className="group flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer text-left py-1.5 md:py-0.5 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded focus:text-white"
+                    >
+                      <Icon className="w-4 h-4 text-[#38BDF8] shrink-0 group-hover:scale-110 transition-transform" />
+                      <span className="leading-snug">{lang === 'mr' ? labelMr : labelEn}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           {/* Column 4: मुख्य कार्यालय (Desktop: lg:col-span-3, Tablet: order-2, Mobile: order-4) */}
@@ -304,22 +307,22 @@ export const Footer: React.FC = () => {
               : `© ${currentYear} Shrikrushna Sanskrutik Va Gramin Vikas Sanstha. All rights reserved.`}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-            <button onClick={() => handleNav('privacy')} className="hover:text-white hover:underline cursor-pointer transition-colors">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-2 text-xs pr-12 sm:pr-0">
+            <button onClick={() => handleNav('privacy')} className="hover:text-white hover:underline cursor-pointer transition-colors py-1.5 md:py-0">
               {lang === 'mr' ? 'गोपनीयता धोरण' : 'Privacy Policy'}
             </button>
             <span className="text-white/20">•</span>
-            <button onClick={() => handleNav('terms')} className="hover:text-white hover:underline cursor-pointer transition-colors">
+            <button onClick={() => handleNav('terms')} className="hover:text-white hover:underline cursor-pointer transition-colors py-1.5 md:py-0">
               {lang === 'mr' ? 'अटी व शर्ती' : 'Terms & Conditions'}
             </button>
             <span className="text-white/20">•</span>
-            <button onClick={() => handleNav('sitemap')} className="hover:text-white hover:underline cursor-pointer transition-colors">
+            <button onClick={() => handleNav('sitemap')} className="hover:text-white hover:underline cursor-pointer transition-colors py-1.5 md:py-0">
               {lang === 'mr' ? 'संकेतस्थळ नकाशा' : 'Sitemap'}
             </button>
             <span className="text-white/20">•</span>
             <button
               onClick={() => handleNav('admin')}
-              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white font-medium cursor-pointer transition-colors py-1.5 md:py-0"
               title={lang === 'mr' ? 'प्रशासकीय नियंत्रण कक्ष' : 'Admin Login'}
             >
               <Lock className="w-3 h-3 text-[#E52E3D]" />

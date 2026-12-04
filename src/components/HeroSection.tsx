@@ -63,7 +63,7 @@ export const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative overflow-hidden min-h-[540px] sm:min-h-[600px] lg:min-h-[clamp(620px,calc(100svh-148px),820px)] flex flex-col justify-end"
+      className="relative overflow-hidden min-h-[520px] sm:min-h-[600px] lg:min-h-[clamp(600px,calc(100svh-104px),820px)] flex flex-col justify-end"
       aria-label="मुख्य परिचय"
     >
       {/* Cinematic rural Maharashtra village background image */}
@@ -81,17 +81,17 @@ export const HeroSection: React.FC = () => {
       <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent/10 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full pt-12 pb-8 sm:pb-12">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full pt-8 pb-8 sm:pt-12 sm:pb-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-8 space-y-5 sm:space-y-6">
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex flex-wrap items-center gap-2 sm:gap-3 px-4 py-1.5 rounded-full text-xs font-semibold text-white bg-[#102B46]/85 border border-white/20 shadow-md backdrop-blur-sm"
+              className="inline-flex flex-wrap items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-1.5 rounded-xl sm:rounded-full text-xs font-semibold text-white bg-[#102B46]/85 border border-white/20 shadow-md backdrop-blur-sm max-w-full"
             >
               {badgeSegments.map((segment, idx) => (
                 <React.Fragment key={idx}>
-                  {idx > 0 && <span className="text-white/40">•</span>}
+                  {idx > 0 && <span className="text-white/40 hidden sm:inline">•</span>}
                   <span className="inline-flex items-center gap-1.5">
                     <span className={`w-2 h-2 rounded-full ${dotColors[idx % dotColors.length]}`} />
                     {segment}
@@ -187,13 +187,13 @@ export const HeroSection: React.FC = () => {
                   type="button"
                   initial={reducedMotion ? false : { opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.12 + index * 0.08 }}
+                  transition={{ delay: 0.04 + index * 0.04 }}
                   whileHover={reducedMotion ? undefined : { y: -3 }}
                   onClick={() => {
                     setCurrentRoute(pillar.route);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="group text-left rounded-xl bg-white/95 backdrop-blur-sm border border-white/90 shadow-[0_12px_28px_rgba(16,43,70,0.10)] p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#123D35]/30 hover:shadow-[0_18px_38px_rgba(16,43,70,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#123D35]"
+                  className="group text-left rounded-xl bg-white/95 backdrop-blur-sm border border-white/90 shadow-[0_12px_28px_rgba(16,43,70,0.10)] p-4 sm:p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#123D35]/30 hover:shadow-[0_18px_38px_rgba(16,43,70,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#123D35]"
                   aria-label={`${lang === 'mr' ? pillar.titleMr : pillar.titleEn}`}
                 >
                   <div className="flex items-center justify-between gap-3 mb-3">

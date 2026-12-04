@@ -33,17 +33,17 @@ export const ReportsHero: React.FC<ReportsHeroProps> = ({
 
         {/* Institutional Trust Badges */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
-            <FileCheck2 className="w-3.5 h-3.5" />
-            <span>{lang === 'mr' ? 'अधिकृत अहवाल व पारदर्शकता' : 'Official Reports & Disclosures'}</span>
+          <span className="inline-flex items-center gap-1.5 max-w-full px-3 py-1 rounded-xl sm:rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="break-words">{lang === 'mr' ? 'अधिकृत अहवाल व पारदर्शकता' : 'Official Reports & Disclosures'}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-500/20 text-blue-200 border border-blue-400/30">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-300" />
-            <span>NITI Aayog: MH/2023/0364941</span>
+          <span className="inline-flex items-center gap-1.5 max-w-full px-3 py-1 rounded-xl sm:rounded-full text-xs font-medium bg-blue-500/20 text-blue-200 border border-blue-400/30">
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+            <span className="break-words">NITI Aayog: MH/2023/0364941</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/10">
-            <Award className="w-3.5 h-3.5 text-amber-300" />
-            <span>Reg: F-0008544/AURANGABAD</span>
+          <span className="inline-flex items-center gap-1.5 max-w-full px-3 py-1 rounded-xl sm:rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/10">
+            <Award className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="break-words">Reg: F-0008544/AURANGABAD</span>
           </span>
         </div>
 

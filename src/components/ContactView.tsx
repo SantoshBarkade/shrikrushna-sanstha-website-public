@@ -143,7 +143,7 @@ export const ContactView: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 antialiased selection:bg-[#0868C9] selection:text-white">
       {/* 1. Breadcrumbs & Institutional Status Bar */}
-      <section className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-20 shadow-2xs">
+      <section className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 relative z-10 shadow-2xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
           {/* Breadcrumbs */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 sm:gap-2 text-slate-500 font-medium">
@@ -173,9 +173,9 @@ export const ContactView: React.FC = () => {
       <PageHero
         variant="geometry"
         badge={
-          <div className="inline-flex flex-wrap items-center gap-2 sm:gap-3 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200 shadow-sm">
+          <div className="inline-flex flex-wrap items-center gap-2 sm:gap-3 max-w-full bg-white/10 backdrop-blur-md px-3.5 sm:px-4 py-1.5 rounded-xl sm:rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200 shadow-sm">
             <span className="text-[#E52E3D] font-serif font-bold tracking-wide">॥ श्रीकृष्णाय नमः ॥</span>
-            <span className="text-white/40">•</span>
+            <span className="text-white/40 hidden sm:inline">•</span>
             <span className="text-amber-300 font-semibold">
               {lang === 'mr' ? 'रजि. क्र.: एक १४६६८ (औ)' : 'Reg: Ek 14668 (A)'}
             </span>
@@ -198,10 +198,12 @@ export const ContactView: React.FC = () => {
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
             <span>{lang === 'mr' ? '१००% मोफत व पारदर्शक मार्गदर्शन' : '100% Free Public Guidance'}</span>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
-            <Clock className="w-4 h-4 text-amber-300" />
-            <span>{visitingHours}</span>
-          </div>
+          {Boolean(visitingHours?.trim()) && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
+              <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{visitingHours}</span>
+            </div>
+          )}
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
             <ShieldCheck className="w-4 h-4 text-sky-400" />
             <span>{lang === 'mr' ? 'सचिवालय संपर्क डेस्क' : 'Official Secretariat Desk'}</span>

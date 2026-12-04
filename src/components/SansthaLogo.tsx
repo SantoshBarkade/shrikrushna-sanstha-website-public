@@ -102,12 +102,12 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
     ? 'text-base sm:text-lg xl:text-[19px]'
     : showRegBadge
     ? 'text-base sm:text-xl md:text-2xl'
-    : 'text-[14px] sm:text-[17px] md:text-[18px] lg:text-[21px] xl:text-[23px]';
+    : 'text-[12px] min-[360px]:text-[13px] sm:text-[16px] md:text-[17.5px] lg:text-[20px] xl:text-[22px]';
 
   return (
     <div
       className={`inline-flex items-center ${
-        isHeaderLockup ? 'gap-2.5 sm:gap-3.5' : 'gap-2.5 sm:gap-3.5'
+        isHeaderLockup ? 'gap-2 sm:gap-3' : 'gap-2.5 sm:gap-3.5'
       } select-none max-w-full min-w-0 ${className}`}
     >
       <div className="shrink-0 flex items-center justify-center">
@@ -121,7 +121,7 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
             className={`shrink-0 ${
               showRegBadge
                 ? 'w-11 h-11 sm:w-[54px] sm:h-[54px]'
-                : 'w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11'
+                : 'w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11'
             }`}
           />
         )}
@@ -130,7 +130,7 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
       {isHeaderLockup && (
         <span
           aria-hidden="true"
-          className="shrink-0 w-[1.5px] self-stretch min-h-[34px] my-0.5 bg-[#C69A43]/80 rounded-full"
+          className="shrink-0 w-[1.5px] self-stretch min-h-[24px] sm:min-h-[34px] my-0.5 bg-[#C69A43]/80 rounded-full"
         />
       )}
 
@@ -144,7 +144,7 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
                 श्रीकृष्ण सांस्कृतिक व ग्रामीण विकास संस्था
               </span>
               <span
-                className={`font-sans font-normal leading-[1.45] ${subtitleColor} text-[11px] sm:text-[12px] lg:text-[12.5px] mt-0.5 break-words`}
+                className={`hidden sm:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12.5px] mt-0.5 break-words`}
               >
                 नादरपूर, ता. कन्नड, जि. छत्रपती संभाजीनगर, महाराष्ट्र
               </span>
@@ -182,12 +182,17 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
         ) : isHeaderLockup ? (
           <>
             <span
-              className={`font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} text-[12.5px] sm:text-[14.5px] md:text-[15px] lg:text-[17.5px] xl:text-[19px] break-words`}
+              className={`font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} text-[13px] min-[360px]:text-[13.5px] sm:hidden break-words`}
+            >
+              Shrikrushna Sanstha
+            </span>
+            <span
+              className={`hidden sm:inline font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} sm:text-[14.5px] md:text-[15.5px] lg:text-[17.5px] xl:text-[19px] break-words`}
             >
               Shrikrushna Sanskrutik &amp; Gramin Vikas Sanstha
             </span>
             <span
-              className={`font-sans font-normal leading-[1.4] ${subtitleColor} text-[10.5px] sm:text-[11.5px] lg:text-[12px] mt-0.5 break-words`}
+              className={`hidden sm:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12px] mt-0.5 break-words`}
             >
               Nadarpur, Tahsil Kannad, Dist. Chhatrapati Sambhajinagar, Maharashtra
             </span>

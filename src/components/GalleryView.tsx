@@ -194,20 +194,20 @@ export const GalleryView: React.FC = () => {
 
             {/* View Switcher: Albums vs All Photos */}
             {!currentAlbum && (
-              <div className="inline-flex items-center p-1.5 bg-slate-900/80 rounded-2xl border border-slate-700 shrink-0 self-start lg:self-auto shadow-inner">
+              <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center p-1.5 bg-slate-900/80 rounded-2xl border border-slate-700 shrink-0 self-start lg:self-auto shadow-inner">
                 <button
                   type="button"
                   onClick={() => setViewMode('albums')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                     viewMode === 'albums'
                       ? 'bg-amber-400 text-slate-950 shadow-md'
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <Folder className="w-4 h-4" />
+                  <Folder className="w-4 h-4 shrink-0" />
                   <span>{lang === 'mr' ? 'अल्बमनुसार' : 'By Albums'}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono shrink-0 ${
                       viewMode === 'albums' ? 'bg-slate-950 text-amber-400' : 'bg-white/15 text-slate-300'
                     }`}
                   >
@@ -217,16 +217,16 @@ export const GalleryView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setViewMode('all')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
                     viewMode === 'all'
                       ? 'bg-amber-400 text-slate-950 shadow-md'
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <Images className="w-4 h-4" />
+                  <Images className="w-4 h-4 shrink-0" />
                   <span>{lang === 'mr' ? 'सर्व छायाचित्रे' : 'All Photos'}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono shrink-0 ${
                       viewMode === 'all' ? 'bg-slate-950 text-amber-400' : 'bg-white/15 text-slate-300'
                     }`}
                   >
@@ -269,7 +269,7 @@ export const GalleryView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAlbumDisplayOverride('grid')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       effectiveDisplayMode === 'grid'
                         ? 'bg-[#061A3C] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -281,7 +281,7 @@ export const GalleryView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAlbumDisplayOverride('carousel')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       effectiveDisplayMode === 'carousel'
                         ? 'bg-[#061A3C] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -598,7 +598,7 @@ export const GalleryView: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setActiveCategory(cat)}
-                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
+                    className={`flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
                       activeCategory === cat
                         ? 'bg-[#061A3C] text-white border-[#061A3C] shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
@@ -742,7 +742,7 @@ export const GalleryView: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setActiveCategory(cat)}
-                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
+                    className={`flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
                       activeCategory === cat
                         ? 'bg-[#061A3C] text-white border-[#061A3C] shadow-md'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'

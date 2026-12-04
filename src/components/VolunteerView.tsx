@@ -201,9 +201,9 @@ export const VolunteerView: React.FC = () => {
           currentLabel: lang === 'mr' ? 'स्वयंसेवक नोंदणी' : 'Volunteer Registration',
         }}
         badge={
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold backdrop-blur-xs">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            <span>
+          <div className="inline-flex items-center gap-2 max-w-full px-3.5 py-1.5 rounded-xl sm:rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold backdrop-blur-xs">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+            <span className="min-w-0 break-words leading-snug">
               {lang === 'mr'
                 ? '॥ सेवेची पावले, परिवर्तनाची दिशा ॥ • नोंदणी क्र. एक १४६६८ (औ)'
                 : 'Steps of Service, Direction of Transformation • Reg. No. Ek 14668 (A)'}
@@ -222,44 +222,44 @@ export const VolunteerView: React.FC = () => {
         }
       >
         {/* Key Value Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 max-w-3xl">
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
-                <HeartHandshake className="w-5 h-5" />
+        <div className="grid grid-cols-1 min-[520px]:grid-cols-3 gap-2.5 sm:gap-3.5 pt-2 max-w-3xl">
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+                <HeartHandshake className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'निःशुल्क नोंदणी' : 'No Registration Fee'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-sm sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? '१००% मोफत व पारदर्शक' : '100% Free & Open'}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
-                <Award className="w-5 h-5" />
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                <Award className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'अधिकृत प्रमाणपत्र' : 'Service Certificate'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-sm sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? 'सहभाग व कौतुक पत्र' : 'Official Recognition'}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-blue-400/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shrink-0">
-                <Users className="w-5 h-5" />
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-blue-400/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'स्थानिक समन्वय' : 'Community Mentorship'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-sm sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? 'कन्नड व नादरपूर कार्यक्षेत्र' : 'Kannad & Nadarpur'}
                 </p>
               </div>
@@ -684,7 +684,7 @@ export const VolunteerView: React.FC = () => {
                       : 'Areas You Wish to Contribute In (Select at least 1) *'}
                   </span>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {INTEREST_OPTIONS.map((item) => {
                       const isChecked = formData.areasOfInterest.includes(item.id);
                       const IconComponent = item.icon;
@@ -725,7 +725,7 @@ export const VolunteerView: React.FC = () => {
                   <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                     {lang === 'mr' ? 'उपलब्धता (When can you contribute?)' : 'Availability / Schedule'}
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {AVAILABILITY_OPTIONS.map((avail) => (
                       <label
                         key={avail.value}

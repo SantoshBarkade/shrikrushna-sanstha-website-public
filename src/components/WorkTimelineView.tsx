@@ -20,7 +20,7 @@ export const WorkTimelineView: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800">
       {/* 1. Breadcrumbs & Institutional Authority Bar */}
-      <section className="bg-white border-b border-slate-200/80 sticky top-0 z-20 backdrop-blur-md bg-white/95">
+      <section className="bg-white border-b border-slate-200/80 relative z-10 backdrop-blur-md bg-white/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
           {/* Breadcrumbs */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 sm:gap-2 text-slate-500 font-medium">
@@ -57,9 +57,9 @@ export const WorkTimelineView: React.FC = () => {
       {/* 2. Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#061A3C] via-[#0A2540] to-[#0D2E4D] text-white py-12 sm:py-16 border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200">
+          <div className="inline-flex flex-wrap items-center gap-2 max-w-full bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-xl sm:rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200">
             <span className="text-[#E52E3D] font-serif font-bold">॥ श्रीकृष्णाय नमः ॥</span>
-            <span className="text-white/40">•</span>
+            <span className="text-white/40 hidden sm:inline">•</span>
             <span className="text-amber-300 font-semibold">
               {lang === 'mr' ? 'कालक्रमानुसार प्रत्यक्ष कार्य अहवाल' : 'Chronological Field Work Archive'}
             </span>
@@ -93,7 +93,7 @@ export const WorkTimelineView: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="relative border-l-2 border-[#061A3C]/20 ml-3 sm:ml-6 space-y-8 pl-5 sm:pl-8">
+          <div className="relative border-l-2 border-[#061A3C]/20 ml-2.5 sm:ml-6 space-y-6 sm:space-y-8 pl-4 sm:pl-8">
             {activities.map((act) => {
               const title = lang === 'mr' ? act.title : act.titleEn || act.title;
               const summary = lang === 'mr' ? act.summary : act.summaryEn || act.summary;
@@ -103,12 +103,12 @@ export const WorkTimelineView: React.FC = () => {
               return (
                 <div key={act.id} className="relative group">
                   {/* Timeline Node Point */}
-                  <div className="absolute -left-[29px] sm:-left-[41px] top-2 w-5 h-5 rounded-full bg-[#061A3C] border-4 border-white text-white flex items-center justify-center shadow-xs">
+                  <div className="absolute -left-[25px] sm:-left-[41px] top-2 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#061A3C] border-4 border-white text-white flex items-center justify-center shadow-xs">
                     <div className="w-1.5 h-1.5 rounded-full bg-[#E52E3D]" />
                   </div>
 
                   {/* Timeline Card */}
-                  <div className="bg-white p-5 sm:p-7 md:p-8 border border-slate-200/90 rounded-2xl shadow-xs hover:border-[#0868C9]/40 hover:shadow-lg transition-all space-y-4">
+                  <div className="bg-white p-4 sm:p-7 md:p-8 border border-slate-200/90 rounded-2xl shadow-xs hover:border-[#0868C9]/40 hover:shadow-lg transition-all space-y-4">
                     {/* Category and Date/Location Row */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="px-3 py-1 bg-[#061A3C] text-amber-300 text-xs font-bold rounded-lg shadow-2xs">

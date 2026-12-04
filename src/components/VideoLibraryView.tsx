@@ -158,7 +158,7 @@ export const VideoLibraryView: React.FC = () => {
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
+                className={`flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shrink-0 border ${
                   selectedCategory === cat
                     ? 'bg-[#061A3C] text-white border-[#061A3C] shadow-md'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'

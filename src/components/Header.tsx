@@ -15,6 +15,7 @@ export const Header: React.FC = () => {
   const { currentRoute, setCurrentRoute, lang, setLang, t } = useSanstha();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isMastheadCollapsed, setIsMastheadCollapsed] = useState(false);
   const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -23,6 +24,7 @@ export const Header: React.FC = () => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const activeRouteBtnRef = useRef<HTMLButtonElement | null>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const lastScrollYRef = useRef(0);
 
   const mobileDrawerRef = useFocusTrap<HTMLDivElement>({
     isOpen: mobileMenuOpen,
@@ -35,11 +37,41 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      const next = window.scrollY > 16;
+      const y = window.scrollY;
+      const next = y > 16;
       setIsScrolled((prev) => (prev !== next ? next : prev));
+
+      if (window.innerWidth >= 640) {
+        setIsMastheadCollapsed(false);
+        lastScrollYRef.current = y;
+        return;
+      }
+
+      const delta = y - lastScrollYRef.current;
+      if (y <= 36) {
+        setIsMastheadCollapsed(false);
+        lastScrollYRef.current = y;
+      } else if (delta > 8 && y > 72) {
+        setIsMastheadCollapsed(true);
+        lastScrollYRef.current = y;
+      } else if (delta < -8) {
+        setIsMastheadCollapsed(false);
+        lastScrollYRef.current = y;
+      }
     };
+
+    const handleResize = () => {
+      if (window.innerWidth >= 640) {
+        setIsMastheadCollapsed(false);
+      }
+    };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
+    };
   }, []);
 
   const updateScrollState = useCallback(() => {
@@ -201,7 +233,7 @@ export const Header: React.FC = () => {
 
   const renderLanguageSwitch = (compact = false) => (
     <div
-      className="inline-flex items-center rounded-md border border-slate-300 bg-white p-0.5 text-xs lg:text-[13px] font-sans shadow-2xs shrink-0"
+      className="inline-flex items-center rounded-md border border-slate-300 bg-white p-0.5 text-[11px] sm:text-xs lg:text-[13px] font-sans shadow-2xs shrink-0"
       role="group"
       aria-label={lang === 'mr' ? 'भाषा निवडा' : 'Language Selector'}
     >
@@ -210,7 +242,7 @@ export const Header: React.FC = () => {
         onClick={() => setLang('mr')}
         aria-pressed={lang === 'mr'}
         className={`${
-          compact ? 'px-2.5 py-1' : 'px-2.5 lg:px-3 py-1'
+          compact ? 'px-2 py-1 min-h-[30px]' : 'px-2.5 lg:px-3 py-1 min-h-[32px]'
         } rounded-[4px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           lang === 'mr'
             ? 'bg-[#075A96] text-white'
@@ -224,7 +256,7 @@ export const Header: React.FC = () => {
         onClick={() => setLang('en')}
         aria-pressed={lang === 'en'}
         className={`${
-          compact ? 'px-2.5 py-1' : 'px-2.5 lg:px-3 py-1'
+          compact ? 'px-2 py-1 min-h-[30px]' : 'px-2.5 lg:px-3 py-1 min-h-[32px]'
         } rounded-[4px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           lang === 'en'
             ? 'bg-[#075A96] text-white'
@@ -236,6 +268,15 @@ export const Header: React.FC = () => {
     </div>
   );
 
+  const navMaskClass =
+    canScrollLeft && canScrollRight
+      ? 'nav-mask-both'
+      : canScrollRight
+      ? 'nav-mask-right'
+      : canScrollLeft
+      ? 'nav-mask-left'
+      : '';
+
   return (
     <>
       <header
@@ -245,108 +286,81 @@ export const Header: React.FC = () => {
             : 'shadow-[0_1px_3px_rgba(16,43,70,0.05)]'
         }`}
       >
-        {/* LEVEL 1: Crisp White Institutional Upper Header */}
-        <div className="bg-white border-b border-[#E6DFCE]">
-          <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 lg:py-3.5 flex items-center justify-between gap-2.5 sm:gap-4">
-            <button
-              type="button"
-              onClick={() => handleNavClick('home')}
-              className="cursor-pointer min-w-0 shrink text-left py-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#075A96] focus-visible:ring-offset-2"
-              aria-label={t.siteTitle}
-            >
-              <SansthaLogo variant="horizontal" lang={lang} />
-            </button>
-
-            {/* Desktop & Tablet Right Utility Controls (>=768px) */}
-            <div className="hidden md:flex items-center gap-2.5 lg:gap-3.5 shrink-0">
-              {renderLanguageSwitch(false)}
-
-              <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
-
+        {/* TIER 1: Compact Institutional Masthead (collapses smoothly on downward mobile scroll) */}
+        <div
+          onFocusCapture={() => setIsMastheadCollapsed(false)}
+          className={`grid transition-[grid-template-rows,opacity] ${
+            reducedMotion ? 'duration-0' : 'duration-200 ease-out'
+          } ${
+            isMastheadCollapsed
+              ? 'grid-rows-[0fr] opacity-0 pointer-events-none sm:grid-rows-[1fr] sm:opacity-100 sm:pointer-events-auto'
+              : 'grid-rows-[1fr] opacity-100'
+          }`}
+        >
+          <div className="overflow-hidden bg-white border-b border-[#E6DFCE]">
+            <div className="max-w-[1440px] mx-auto px-2.5 min-[360px]:px-3.5 sm:px-6 lg:px-8 py-1.5 sm:py-2.5 lg:py-3 flex items-center justify-between gap-2 sm:gap-4">
               <button
                 type="button"
-                onClick={() => handleNavClick('admin')}
-                className={`inline-flex items-center px-1.5 py-1 text-xs lg:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#075A96] ${
-                  currentRoute === 'admin'
-                    ? 'text-[#123D35] font-semibold underline underline-offset-4'
-                    : 'text-[#64748B] hover:text-[#123D35] hover:underline underline-offset-4'
-                }`}
+                onClick={() => handleNavClick('home')}
+                className="cursor-pointer min-w-0 shrink text-left py-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#075A96] focus-visible:ring-offset-2"
+                aria-label={t.siteTitle}
               >
-                <span>{adminPortalLabel}</span>
+                <SansthaLogo variant="horizontal" lang={lang} />
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleNavClick('contact')}
-                className={`inline-flex items-center gap-2 px-3.5 lg:px-4.5 py-2 rounded-md text-xs lg:text-[13.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs ${
-                  currentRoute === 'contact'
-                    ? 'bg-[#0D2E28] text-white ring-2 ring-[#C69A43]/60'
-                    : 'bg-[#123D35] hover:bg-[#0D2E28] text-white'
-                }`}
-              >
-                <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                <span>{contactCtaLabel}</span>
-              </button>
+              {/* Utility Controls (Adaptive across Mobile, Tablet, Laptop & Desktop) */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3.5 shrink-0">
+                {renderLanguageSwitch(true)}
+
+                <span className="hidden md:inline-block h-5 w-px bg-slate-200" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('admin')}
+                  className={`hidden md:inline-flex items-center px-1.5 py-1 text-xs lg:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#075A96] ${
+                    currentRoute === 'admin'
+                      ? 'text-[#123D35] font-semibold underline underline-offset-4'
+                      : 'text-[#64748B] hover:text-[#123D35] hover:underline underline-offset-4'
+                  }`}
+                >
+                  <span>{adminPortalLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('contact')}
+                  aria-label={contactCtaLabel}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 min-[360px]:px-3 sm:px-4 py-1.5 sm:py-2 min-h-[36px] sm:min-h-[38px] rounded-md text-[11.5px] sm:text-xs lg:text-[13.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs ${
+                    currentRoute === 'contact'
+                      ? 'bg-[#0D2E28] text-white ring-2 ring-[#C69A43]/60'
+                      : 'bg-[#123D35] hover:bg-[#0D2E28] text-white'
+                  }`}
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                  <span className="hidden min-[360px]:inline">
+                    {lang === 'en' ? (
+                      <>
+                        <span className="sm:hidden">Contact</span>
+                        <span className="hidden sm:inline">{contactCtaLabel}</span>
+                      </>
+                    ) : (
+                      contactCtaLabel
+                    )}
+                  </span>
+                </button>
+              </div>
             </div>
-
-            {/* Mobile Hamburger Button (<768px) */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden min-w-[42px] min-h-[42px] inline-flex items-center justify-center rounded-md text-[#102B46] hover:bg-[#F8F5EC] transition-colors cursor-pointer shrink-0"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-drawer-menu"
-              aria-label={lang === 'mr' ? 'नेव्हिगेशन मेनू उघडा' : 'Open navigation menu'}
-            >
-              <Menu className="w-6 h-6" strokeWidth={1.9} />
-            </button>
           </div>
         </div>
 
-        {/* MOBILE UTILITY BAR (<768px): Warm Ivory strip with Language, Admin Portal & Contact CTA */}
-        <div className="md:hidden bg-[#F8F5EC] border-b border-[#E5DEC9]">
-          <div className="px-3.5 py-2 space-y-2">
-            <div className="flex items-center justify-center gap-3.5">
-              {renderLanguageSwitch(true)}
-
-              <span className="h-4 w-px bg-[#D8D1BF]" aria-hidden="true" />
-
-              <button
-                type="button"
-                onClick={() => handleNavClick('admin')}
-                className={`inline-flex items-center px-1.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#075A96] ${
-                  currentRoute === 'admin'
-                    ? 'text-[#123D35] font-semibold underline underline-offset-4'
-                    : 'text-[#64748B] hover:text-[#123D35] hover:underline underline-offset-4'
-                }`}
-              >
-                <span>{adminPortalLabel}</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleNavClick('contact')}
-              className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-[13.5px] font-semibold transition-colors cursor-pointer shadow-2xs ${
-                currentRoute === 'contact'
-                  ? 'bg-[#0D2E28] text-white ring-2 ring-[#C69A43]/60'
-                  : 'bg-[#123D35] hover:bg-[#0D2E28] text-white'
-              }`}
-            >
-              <Phone className="w-4 h-4 shrink-0" strokeWidth={2} />
-              <span>{contactCtaLabel}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* LEVEL 2: Warm Ivory Department Navigation Strip (Tablet & Desktop >=768px) */}
-        <div className="hidden md:block bg-[#F8F5EC] border-b border-[#E5DEC9]">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        {/* TIER 2: Fluid Touch-Scrollable Destination Rail (All Screen Sizes: Mobile, Tablet, Laptop & Desktop) */}
+        <div className="bg-[#F8F5EC] border-b border-[#E5DEC9]">
+          <div className="max-w-[1440px] mx-auto px-2 min-[360px]:px-3 sm:px-6 lg:px-8">
             <nav
-              className="flex items-center gap-2"
+              className="flex items-center gap-1.5 sm:gap-2"
               aria-label={lang === 'mr' ? 'मुख्य नेव्हिगेशन' : 'Primary Navigation'}
             >
-              {/* Left Scroll Arrow Control (outside track; disabled when at start) */}
+              {/* Left Scroll Arrow Control (Tablet & Laptop/Desktop when overflowing) */}
               {hasHorizontalOverflow && (
                 <button
                   type="button"
@@ -358,7 +372,7 @@ export const Header: React.FC = () => {
                       ? 'नेव्हिगेशन डावीकडे स्क्रोल करा'
                       : 'Scroll navigation left'
                   }
-                  className={`shrink-0 w-8 h-8 rounded-full border flex items-center justify-center transition-colors ${
+                  className={`hidden md:inline-flex shrink-0 w-7 h-7 lg:w-8 lg:h-8 rounded-full border items-center justify-center transition-colors ${
                     canScrollLeft
                       ? 'bg-[#123D35] hover:bg-[#0D2E28] border-[#123D35] text-white shadow-xs cursor-pointer'
                       : 'bg-white/80 border-slate-300 text-slate-400 cursor-default'
@@ -368,25 +382,12 @@ export const Header: React.FC = () => {
                 </button>
               )}
 
-              {/* Horizontally Scrollable Track with Warm Ivory Edge Indication Fades */}
+              {/* Horizontally Scrollable Track with CSS Mask Edge Fades */}
               <div className="relative flex-1 min-w-0">
-                {canScrollLeft && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-0 top-0 bottom-0 w-7 bg-gradient-to-r from-[#F8F5EC] to-transparent z-10"
-                  />
-                )}
-                {canScrollRight && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[#F8F5EC] to-transparent z-10"
-                  />
-                )}
-
                 <div
                   ref={scrollContainerRef}
                   onKeyDown={handleHorizontalKeyDown}
-                  className={`flex items-center overflow-x-auto no-scrollbar ${
+                  className={`flex items-center gap-0.5 sm:gap-0 overflow-x-auto no-scrollbar scroll-px-4 snap-x snap-proximity ${navMaskClass} ${
                     hasHorizontalOverflow ? '' : 'justify-between'
                   } ${reducedMotion ? '' : 'scroll-smooth'}`}
                 >
@@ -398,7 +399,7 @@ export const Header: React.FC = () => {
                         {isGroupBoundary && (
                           <span
                             aria-hidden="true"
-                            className="h-4 w-px bg-[#D8D1BF]/75 mx-1 shrink-0"
+                            className="hidden md:inline-block h-4 w-px bg-[#D8D1BF]/75 mx-1 shrink-0"
                           />
                         )}
                         <button
@@ -424,9 +425,9 @@ export const Header: React.FC = () => {
                             }
                           }}
                           aria-current={active ? 'page' : undefined}
-                          className={`relative shrink-0 inline-flex items-center px-3 lg:px-3.5 py-2.5 lg:py-3 leading-[1.45] text-[15px] lg:text-[16px] xl:text-[17px] font-sans whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#075A96] ${
+                          className={`relative shrink-0 snap-center inline-flex items-center px-2.5 sm:px-3 lg:px-3.5 py-2 sm:py-2.5 min-h-[40px] leading-[1.4] text-[13px] sm:text-[14px] md:text-[14.5px] lg:text-[15.5px] xl:text-[16.5px] font-sans whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#075A96] ${
                             active
-                              ? 'bg-[#123D35]/[0.08] text-[#123D35] font-bold'
+                              ? 'my-1 md:my-0 px-3 py-1.5 md:py-2.5 min-h-[34px] md:min-h-[40px] rounded-lg md:rounded-none bg-[#123D35] md:bg-[#123D35]/[0.08] text-white md:text-[#123D35] font-bold shadow-2xs md:shadow-none'
                               : 'text-[#102B46] hover:text-[#123D35] hover:bg-[#123D35]/[0.04] font-medium'
                           }`}
                         >
@@ -434,7 +435,7 @@ export const Header: React.FC = () => {
                           {active && (
                             <span
                               aria-hidden="true"
-                              className="absolute inset-x-1.5 bottom-0 h-[3px] bg-[#C69A43] rounded-t-xs"
+                              className="hidden md:block absolute inset-x-1.5 bottom-0 h-[3px] bg-[#C69A43] rounded-t-xs"
                             />
                           )}
                         </button>
@@ -444,7 +445,7 @@ export const Header: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Scroll Arrow Control */}
+              {/* Right Scroll Arrow Control (Tablet & Laptop/Desktop when overflowing) */}
               {hasHorizontalOverflow && (
                 <button
                   type="button"
@@ -456,7 +457,7 @@ export const Header: React.FC = () => {
                       ? 'नेव्हिगेशन उजवीकडे स्क्रोल करा'
                       : 'Scroll navigation right'
                   }
-                  className={`shrink-0 w-8 h-8 rounded-full border flex items-center justify-center transition-colors ${
+                  className={`hidden md:inline-flex shrink-0 w-7 h-7 lg:w-8 lg:h-8 rounded-full border items-center justify-center transition-colors ${
                     canScrollRight
                       ? 'bg-[#123D35] hover:bg-[#0D2E28] border-[#123D35] text-white shadow-xs cursor-pointer'
                       : 'bg-white/80 border-slate-300 text-slate-400 cursor-default'
@@ -465,14 +466,29 @@ export const Header: React.FC = () => {
                   <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
                 </button>
               )}
+
+              {/* Quick Index Overview Trigger (Available on Mobile & whenever Nav Overflows) */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-drawer-menu"
+                aria-label={lang === 'mr' ? 'सर्व विभाग अनुक्रमणिका उघडा' : 'Open all pages directory'}
+                className={`${
+                  hasHorizontalOverflow ? 'inline-flex' : 'inline-flex md:hidden'
+                } shrink-0 items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-md border border-[#D8D1BF] bg-white hover:bg-[#F3EEE2] text-[#123D35] text-[11.5px] sm:text-xs font-bold shadow-2xs transition-colors cursor-pointer`}
+              >
+                <Menu className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />
+                <span>{lang === 'mr' ? 'सर्व' : 'All'}</span>
+              </button>
             </nav>
           </div>
         </div>
       </header>
 
-      {/* MOBILE SLIDE-IN DRAWER (<768px) */}
+      {/* QUICK DIRECTORY DRAWER (Optional 1-tap overview across mobile / overflowing widths) */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex justify-end">
+        <div className="fixed inset-0 z-50 flex justify-end">
           <button
             type="button"
             tabIndex={-1}

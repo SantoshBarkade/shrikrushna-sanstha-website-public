@@ -88,10 +88,10 @@ export const LightboxModal: React.FC = () => {
         className="flex items-center justify-between text-white max-w-6xl mx-auto w-full pb-3 border-b border-white/10 shrink-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-semibold">
-            <Tag className="w-3 h-3" />
-            {categoryLabel}
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-semibold max-w-[180px] sm:max-w-none truncate">
+            <Tag className="w-3 h-3 shrink-0" />
+            <span className="truncate">{categoryLabel}</span>
           </span>
           <span className="text-xs font-mono text-slate-300 bg-white/10 px-2.5 py-1 rounded-full">
             {currentIndex + 1} / {publishedImages.length}
@@ -107,7 +107,7 @@ export const LightboxModal: React.FC = () => {
         <button
           ref={closeButtonRef}
           onClick={() => setSelectedGalleryImage(null)}
-          className="p-2 sm:p-2.5 text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors cursor-pointer border border-white/10"
+          className="p-2.5 text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors cursor-pointer border border-white/10 shrink-0 min-w-[40px] min-h-[40px] flex items-center justify-center"
           aria-label={lang === 'mr' ? 'बंद करा' : 'Close'}
         >
           <X className="w-5 h-5 sm:w-6 sm:h-6" />

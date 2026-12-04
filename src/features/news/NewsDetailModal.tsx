@@ -33,11 +33,11 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="news-modal-title"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/80 backdrop-blur-sm p-4 sm:p-6 lg:p-8 flex items-center justify-center animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/80 backdrop-blur-sm p-2.5 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8 max-h-[90vh] flex flex-col"
+        className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-2 sm:my-8 max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

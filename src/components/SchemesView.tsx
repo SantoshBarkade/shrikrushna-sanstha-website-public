@@ -200,7 +200,7 @@ export const SchemesView: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 antialiased selection:bg-[#0868C9] selection:text-white">
       {/* 1. Breadcrumbs & Institutional Status Bar */}
-      <section className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-20 shadow-2xs">
+      <section className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 relative z-10 shadow-2xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
           {/* Breadcrumb Navigation */}
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 sm:gap-2 text-slate-500 font-medium">
@@ -234,9 +234,9 @@ export const SchemesView: React.FC = () => {
       <PageHero
         variant="geometry"
         badge={
-          <div className="inline-flex flex-wrap items-center gap-2 sm:gap-3 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200 shadow-sm">
+          <div className="inline-flex flex-wrap items-center gap-2 sm:gap-3 max-w-full bg-white/10 backdrop-blur-md px-3.5 sm:px-4 py-1.5 rounded-xl sm:rounded-full border border-white/20 text-xs sm:text-sm font-medium text-slate-200 shadow-sm">
             <span className="text-[#E52E3D] font-serif font-bold tracking-wide">॥ श्रीकृष्णाय नमः ॥</span>
-            <span className="text-white/40">•</span>
+            <span className="text-white/40 hidden sm:inline">•</span>
             <span className="text-amber-300 font-semibold">
               {lang === 'mr' ? 'रजि. क्र.: एक १४६६८ (औ)' : 'Reg: Ek 14668 (A)'}
             </span>
@@ -334,7 +334,7 @@ export const SchemesView: React.FC = () => {
               {/* All Option */}
               <button
                 onClick={() => setSelectedDepartment('all')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                className={`px-3.5 py-2 min-h-[38px] rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   selectedDepartment === 'all'
                     ? 'bg-[#061A3C] text-white shadow-xs'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -351,7 +351,7 @@ export const SchemesView: React.FC = () => {
                   <button
                     key={dept.key}
                     onClick={() => setSelectedDepartment(dept.key)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    className={`px-3.5 py-2 min-h-[38px] rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                       isSelected
                         ? 'bg-[#0868C9] text-white shadow-xs'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -525,7 +525,7 @@ export const SchemesView: React.FC = () => {
                     {/* View Details Modal Trigger */}
                     <button
                       onClick={() => setActiveModalScheme(scheme)}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#061A3C] hover:text-[#0868C9] transition-colors cursor-pointer py-1.5 px-2.5 rounded-lg hover:bg-white"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#061A3C] hover:text-[#0868C9] transition-colors cursor-pointer py-2 px-3 min-h-[38px] rounded-lg hover:bg-white"
                     >
                       <Info className="w-3.5 h-3.5 text-[#0868C9]" />
                       <span>{lang === 'mr' ? 'तपशील व निकष' : 'View Details'}</span>
@@ -537,7 +537,7 @@ export const SchemesView: React.FC = () => {
                         href={scheme.officialPortalUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0868C9] hover:bg-[#065096] text-white text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] bg-[#0868C9] hover:bg-[#065096] text-white text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer"
                         title={lang === 'mr' ? 'अधिकृत शासकीय पोर्टल उघडा' : 'Open Official Govt Portal'}
                       >
                         <span>{lang === 'mr' ? 'अधिकृत पोर्टल' : 'Official Portal'}</span>
@@ -546,7 +546,7 @@ export const SchemesView: React.FC = () => {
                     ) : (
                       <button
                         onClick={() => setCurrentRoute('contact')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium rounded-lg transition-colors cursor-pointer"
                         title={lang === 'mr' ? 'मदत कक्षाशी संपर्क साधा' : 'Contact secretariat desk'}
                       >
                         <span>{lang === 'mr' ? 'मदत कक्ष' : 'Helpdesk'}</span>

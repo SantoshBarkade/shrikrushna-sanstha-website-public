@@ -33,7 +33,7 @@ export const ReportDetailModal: React.FC<ReportDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-2xl overflow-hidden max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl relative"
+        className="bg-white border border-slate-200 rounded-2xl overflow-hidden max-w-2xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -83,7 +83,7 @@ export const ReportDetailModal: React.FC<ReportDetailModalProps> = ({
                 {report.fileSize || 'PDF'}
               </div>
             </div>
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <div className="text-slate-400">{lang === 'mr' ? 'दर्जा' : 'Status'}</div>
               <div className="font-bold text-green-700 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
