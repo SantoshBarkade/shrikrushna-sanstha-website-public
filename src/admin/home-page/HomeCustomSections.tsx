@@ -5,6 +5,13 @@ import { HomeCustomSectionModal } from './HomeCustomSectionModal';
 import { ChevronUp, ChevronDown, Plus, Edit3, Trash2 } from 'lucide-react';
 import { useConfirm } from '../shared/useConfirm';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 export interface HomeCustomSectionsProps {
   lang: 'mr' | 'en';
@@ -50,6 +57,9 @@ export const HomeCustomSections: React.FC<HomeCustomSectionsProps> = ({
   const [customPublished, setCustomPublished] = useState(true);
   const [isSavingCustom, setIsSavingCustom] = useState(false);
   const [isDeletingCustomId, setIsDeletingCustomId] = useState<number | null>(null);
+  const [customErrors, setCustomErrors] = useState<
+    FieldErrorMap<'titleMr' | 'contentMr' | 'imageUrl' | 'order'>
+  >({});
 
   const handleOpenAddCustomModal = () => {
     setEditingCustomSection(null);
@@ -63,6 +73,7 @@ export const HomeCustomSections: React.FC<HomeCustomSectionsProps> = ({
     setCustomImageUrl('');
     setCustomOrder(40);
     setCustomPublished(true);
+    setCustomErrors({});
     setIsCustomModalOpen(true);
   };
 
@@ -78,17 +89,22 @@ export const HomeCustomSections: React.FC<HomeCustomSectionsProps> = ({
     setCustomImageUrl(sec.imageUrl || '');
     setCustomOrder(sec.displayOrder || 0);
     setCustomPublished(sec.isPublished);
+    setCustomErrors({});
     setIsCustomModalOpen(true);
   };
 
   const handleSaveCustomSection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customTitleMr.trim()) {
-      showToast(lang === 'mr' ? 'मराठी शीर्षक आवश्यक आहे.' : 'Marathi title is required.');
-      return;
-    }
-    if (!customContentMr.trim()) {
-      showToast(lang === 'mr' ? 'मराठी मजकूर आवश्यक आहे.' : 'Marathi content is required.');
+    const nextErrors: FieldErrorMap<'titleMr' | 'contentMr' | 'imageUrl' | 'order'> = {
+      titleMr: validateRequiredText(customTitleMr, lang, 'शीर्षक (मराठी)', 'Title (Marathi)', 255) || undefined,
+      contentMr: validateRequiredText(customContentMr, lang, 'मजकूर (मराठी)', 'Content (Marathi)') || undefined,
+      imageUrl: validateImageSourceUrl(customImageUrl, lang, { required: false, maxLength: 500 }) || undefined,
+      order: validateNonNegativeInt(customOrder, lang, 'क्रमवारी क्रमांक', 'Display Order') || undefined,
+    };
+    setCustomErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr);
       return;
     }
 
@@ -102,7 +118,7 @@ export const HomeCustomSections: React.FC<HomeCustomSectionsProps> = ({
           subtitleEn: customSubtitleEn.trim(),
           contentMr: customContentMr.trim(),
           contentEn: customContentEn.trim(),
-          imageUrl: customImageUrl.trim() || undefined,
+          imageUrl: customImageUrl.trim(),
           displayOrder: customOrder,
           isPublished: customPublished,
         });
@@ -288,6 +304,7 @@ export const HomeCustomSections: React.FC<HomeCustomSectionsProps> = ({
         setCustomPublished={setCustomPublished}
         isSavingCustom={isSavingCustom}
         handleSaveCustomSection={handleSaveCustomSection}
+        fieldErrors={customErrors}
       />
     </>
   );

@@ -4,6 +4,14 @@ import { EventItem, EventStatus, CategoryKey } from '../../types';
 import { EventFormSnapshot } from './eventsFormTypes';
 import { executeSaveEvent } from './saveEventAction';
 import { useConfirm } from '../shared/useConfirm';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateDateRange,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface UseEventsFormProps {
   lang: 'mr' | 'en';
@@ -44,6 +52,11 @@ export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
   const [isUploadingEventPhoto, setIsUploadingEventPhoto] = useState(false);
   const [eventPhotoUploadProgress, setEventPhotoUploadProgress] = useState(0);
   const [eventPhotoUploadError, setEventPhotoUploadError] = useState<string | null>(null);
+  const [eventFieldErrors, setEventFieldErrors] = useState<
+    FieldErrorMap<
+      'title' | 'venue' | 'summary' | 'startDate' | 'endDate' | 'coverUrl' | 'extraUrls' | 'displayOrder'
+    >
+  >({});
 
   const resetEventForm = () => {
     setEditingEventId(null);
@@ -70,6 +83,7 @@ export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
     setEventExtraUrlInput('');
     setEventPhotoUploadProgress(0);
     setEventPhotoUploadError(null);
+    setEventFieldErrors({});
     setEventIsFeatured(false);
     setEventPublished(true);
     setEventDisplayOrder(0);
@@ -158,6 +172,7 @@ export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
     setEventIsFeatured(Boolean(item.isFeatured));
     setEventPublished(item.published !== false);
     setEventDisplayOrder(item.displayOrder || 0);
+    setEventFieldErrors({});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -172,6 +187,39 @@ export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingEvent) return;
+
+    const dateCheck = validateDateRange(eventStartDate, eventEndDate, lang, true);
+    const invalidExtra = eventExtraImages.find((u) =>
+      Boolean(validateImageSourceUrl(u, lang, { maxLength: 500, labelMr: 'फोटो लिंक', labelEn: 'Photo URL' }))
+    );
+
+    const nextErrors: FieldErrorMap<
+      'title' | 'venue' | 'summary' | 'startDate' | 'endDate' | 'coverUrl' | 'extraUrls' | 'displayOrder'
+    > = {
+      title: validateRequiredText(eventTitle, lang, 'कार्यक्रमाचे नाव (मराठी)', 'Event Title (Marathi)', 255) || undefined,
+      venue: validateRequiredText(eventVenue, lang, 'स्थळ / ठिकाण (मराठी)', 'Venue (Marathi)', 255) || undefined,
+      summary: validateRequiredText(eventSummary, lang, 'संक्षिप्त सारांश (मराठी)', 'Summary (Marathi)') || undefined,
+      startDate: dateCheck.startError || undefined,
+      endDate: dateCheck.endError || undefined,
+      coverUrl:
+        validateImageSourceUrl(eventCoverUrl, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+      extraUrls: invalidExtra
+        ? validateImageSourceUrl(invalidExtra, lang, { maxLength: 500, labelMr: 'फोटो लिंक', labelEn: 'Photo URL' }) || undefined
+        : undefined,
+      displayOrder: validateNonNegativeInt(eventDisplayOrder, lang, 'प्रदर्शन क्रम', 'Display Order') || undefined,
+    };
+
+    setEventFieldErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr);
+      return;
+    }
 
     setIsSavingEvent(true);
     try {
@@ -265,6 +313,8 @@ export function useEventsForm({ lang, showToast }: UseEventsFormProps) {
     setEventIsFeatured,
     eventDisplayOrder,
     setEventDisplayOrder,
+    eventFieldErrors,
+    setEventFieldErrors,
     isSavingEvent,
     resetEventForm,
     startEditEvent,

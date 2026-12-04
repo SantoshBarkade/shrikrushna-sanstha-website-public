@@ -6,13 +6,6 @@
  * and avatar styling definitions for leadership / trustee photo previews.
  */
 
-export const DEFAULT_OFFICIAL_FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
-
-/**
- * Extracts 1-2 character initials or monogram for official photo fallback,
- * matching the public OfficialsView presentation.
- */
 export function getOfficialInitials(name?: string, nameEn?: string): string {
   const primary = (name || nameEn || '').replace(/^(श्री\.|श्रीमती|डॉ\.|Shri\.|Smt\.|Dr\.)\s*/i, '').trim();
   if (!primary) return 'सं'; // Default Marathi 'सं' for संस्था

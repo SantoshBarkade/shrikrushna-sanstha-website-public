@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `officials` (
   `bio_mr` TEXT NULL,
   `bio_en` TEXT NULL,
   `phone` VARCHAR(50) NULL,
-  `image_url` VARCHAR(500) NOT NULL,
+  `image_url` VARCHAR(500) NULL,
   `display_order` INT NOT NULL DEFAULT 0,
   `published` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS `initiatives` (
   `summary_en` TEXT NOT NULL,
   `description_mr` LONGTEXT NOT NULL,
   `description_en` LONGTEXT NOT NULL,
-  `image_url` VARCHAR(500) NOT NULL,
+  `image_url` VARCHAR(500) NULL,
   `is_govt_scheme` TINYINT(1) DEFAULT 0,
   `published` TINYINT(1) DEFAULT 1,
   `featured` TINYINT(1) DEFAULT 0,
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS `gallery_albums` (
   `description_mr` TEXT NULL,
   `description_en` TEXT NULL,
   `category` VARCHAR(100) NOT NULL DEFAULT 'सर्व',
-  `cover_image_url` VARCHAR(500) NOT NULL,
+  `cover_image_url` VARCHAR(500) NULL,
   `event_date` VARCHAR(50) NULL,
   `display_mode` ENUM('grid', 'carousel') NOT NULL DEFAULT 'grid',
   `display_order` INT NOT NULL DEFAULT 0,
@@ -206,7 +206,7 @@ CREATE TABLE IF NOT EXISTS `videos` (
   `duration_seconds` INT DEFAULT 180,
   `duration_formatted` VARCHAR(32) DEFAULT '०३:००',
   `duration_formatted_en` VARCHAR(32) DEFAULT '03:00',
-  `thumbnail_url` VARCHAR(500) NOT NULL,
+  `thumbnail_url` VARCHAR(500) NULL,
   `video_url` VARCHAR(500) NOT NULL,
   `publish_date` VARCHAR(50) NOT NULL,
   `related_activity_title` VARCHAR(255) NULL,
@@ -242,6 +242,25 @@ CREATE TABLE IF NOT EXISTS `announcements` (
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_announcements_published` (`published`, `is_upcoming`),
   INDEX `idx_announcements_order` (`display_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 9B. ANNOUNCEMENT PHOTOS TABLE (Multiple Slide Photos per News/Notice)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS `announcement_photos` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `announcement_id` VARCHAR(64) NOT NULL,
+  `image_url` VARCHAR(500) NOT NULL,
+  `caption_mr` VARCHAR(255) NULL,
+  `caption_en` VARCHAR(255) NULL,
+  `display_order` INT NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_ann_photos_ann` (`announcement_id`),
+  INDEX `idx_ann_photos_order` (`display_order`),
+  CONSTRAINT `fk_announcement_photos_parent`
+    FOREIGN KEY (`announcement_id`)
+    REFERENCES `announcements` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================

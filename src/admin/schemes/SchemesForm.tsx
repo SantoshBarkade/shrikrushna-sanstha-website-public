@@ -1,9 +1,12 @@
-import React from 'react';
+ import React from 'react';
 import { Landmark, Loader2, Upload } from 'lucide-react';
 import { SchemesBilingualContent } from './SchemesBilingualContent';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField } from '../shared/BilingualTextField';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface SchemesFormProps {
   lang: 'mr' | 'en';
@@ -11,6 +14,7 @@ interface SchemesFormProps {
   onCancelEdit: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isSavingScheme: boolean;
+  fieldErrors?: FieldErrorMap<'title' | 'summary' | 'portalUrl' | 'coverUrl' | 'displayOrder'>;
   schemeTitle: string;
   setSchemeTitle: (val: string) => void;
   schemeTitleEn: string;
@@ -29,6 +33,7 @@ interface SchemesFormProps {
   setSchemeDisplayOrder: (val: number) => void;
   schemeCoverUrl: string;
   setSchemeCoverUrl: (val: string) => void;
+  onClearCover?: () => void;
   isUploadingSchemeCover: boolean;
   onSchemeCoverUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   schemeSummary: string;
@@ -59,6 +64,7 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
   onCancelEdit,
   onSubmit,
   isSavingScheme,
+  fieldErrors,
   schemeTitle,
   setSchemeTitle,
   schemeTitleEn,
@@ -77,6 +83,7 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
   setSchemeDisplayOrder,
   schemeCoverUrl,
   setSchemeCoverUrl,
+  onClearCover,
   isUploadingSchemeCover,
   onSchemeCoverUpload,
   schemeSummary,
@@ -126,7 +133,7 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         {/* Bilingual Scheme Title */}
         <BilingualTextField
           labelMr={lang === 'mr' ? 'योजनेचे नाव (मराठी) *' : 'Scheme Name (Marathi) *'}
@@ -137,6 +144,7 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
           onChangeEn={setSchemeTitleEn}
           placeholderMr="उदा. संजय गांधी निराधार अनुदान योजना"
           placeholderEn="e.g. Sanjay Gandhi Niradhar Yojana"
+          errorMr={fieldErrors?.title}
           requiredMr
         />
 
@@ -173,10 +181,14 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
             <input
               type="url"
               value={schemePortalUrl}
+              aria-invalid={Boolean(fieldErrors?.portalUrl)}
               onChange={(e) => setSchemePortalUrl(e.target.value)}
               placeholder="https://sjsa.maharashtra.gov.in"
-              className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+                fieldErrors?.portalUrl ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.portalUrl} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -187,10 +199,14 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
               min="0"
               step="1"
               value={schemeDisplayOrder}
+              aria-invalid={Boolean(fieldErrors?.displayOrder)}
               onChange={(e) => setSchemeDisplayOrder(parseInt(e.target.value, 10) || 0)}
               placeholder="0"
-              className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+                fieldErrors?.displayOrder ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.displayOrder} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -198,11 +214,14 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
             </label>
             <div className="flex items-center gap-2">
               <input
-                type="url"
+                type="text"
                 value={schemeCoverUrl}
+                aria-invalid={Boolean(fieldErrors?.coverUrl)}
                 onChange={(e) => setSchemeCoverUrl(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 min-w-0 px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+                placeholder={lang === 'mr' ? 'https://... किंवा अपलोड केलेली लिंक' : 'https://... or uploaded image path'}
+                className={`flex-1 min-w-0 px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+                  fieldErrors?.coverUrl ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                }`}
               />
               <label
                 className={`px-3 py-2.5 rounded-xl border border-[#D8CEBE] bg-[#FAF8F3] hover:bg-[#EAE4D9] text-[#244A3A] cursor-pointer flex items-center gap-1 shrink-0 ${
@@ -226,19 +245,26 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
                 />
               </label>
             </div>
+            <InlineFieldError message={fieldErrors?.coverUrl} />
             {schemeCoverUrl && (
               <div className="mt-2 flex items-center gap-2">
                 <img
-                  src={schemeCoverUrl}
+                  src={resolveMediaUrl(schemeCoverUrl)}
                   alt="Cover Preview"
                   className="w-12 h-10 object-cover rounded border border-[#D8CEBE]"
                 />
                 <button
                   type="button"
-                  onClick={() => setSchemeCoverUrl('')}
+                  onClick={() => {
+                    if (onClearCover) {
+                      onClearCover();
+                    } else {
+                      setSchemeCoverUrl('');
+                    }
+                  }}
                   className="text-[11px] text-[#8F3426] underline hover:no-underline cursor-pointer"
                 >
-                  {lang === 'mr' ? 'हटवा' : 'Delete'}
+                  {lang === 'mr' ? 'हटवा' : 'Clear'}
                 </button>
               </div>
             )}
@@ -248,6 +274,7 @@ export const SchemesForm: React.FC<SchemesFormProps> = ({
         {/* Bilingual Content (Summary, Eligibility, Benefits, Docs) */}
         <SchemesBilingualContent
           lang={lang}
+          summaryError={fieldErrors?.summary}
           schemeSummary={schemeSummary}
           setSchemeSummary={setSchemeSummary}
           schemeSummaryEn={schemeSummaryEn}

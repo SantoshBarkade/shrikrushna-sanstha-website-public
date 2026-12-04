@@ -6,10 +6,18 @@ import { executeSavePhoto } from './savePhotoAction';
 import { useConfirm } from '../shared/useConfirm';
 import { FileQueueItem } from '../shared/MultiFileUploadQueue';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
+import { UploadQueueCoordinator, executeUploadQueue } from '../shared/uploadQueue';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface UseGalleryPhotosProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
@@ -54,17 +62,17 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
   const [galleryUploadError, setGalleryUploadError] = useState<string | null>(null);
   const [uploadStatusText, setUploadStatusText] = useState<string>('');
   const [galleryQueueItems, setGalleryQueueItems] = useState<FileQueueItem[]>([]);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const queueCoordinatorRef = useRef(new UploadQueueCoordinator());
 
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [isDeletingPhotoId, setIsDeletingPhotoId] = useState<string | null>(null);
   const [isTogglingPublishPhotoId, setIsTogglingPublishPhotoId] = useState<string | null>(null);
+  const [photoErrors, setPhotoErrors] = useState<
+    FieldErrorMap<'title' | 'photoUrl' | 'displayOrder'>
+  >({});
 
   const cancelGalleryUpload = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    queueCoordinatorRef.current.cancelRun();
     setIsUploadingGallery(false);
     setUploadStatusText('');
     setGalleryQueueItems((prev) =>
@@ -74,7 +82,7 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
           : it
       )
     );
-    showToast(lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.');
+    showToast(lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.', 'error');
   };
 
   const resetPhotoForm = () => {
@@ -90,18 +98,22 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
     setPhotoFeaturedHome(true);
     setPhotoPublished(true);
     setStagedUploads([]);
+    setGalleryQueueItems([]);
+    queueCoordinatorRef.current.cancelRun();
+    queueCoordinatorRef.current.clearCompleted();
     setIsUploadingGallery(false);
     setGalleryUploadProgress(0);
     setGalleryUploadError(null);
     setUploadStatusText('');
+    setPhotoErrors({});
   };
 
   const startEditPhoto = (g: GalleryItem) => {
     setEditingPhotoId(g.id);
     setPhotoTitle(g.title);
-    setPhotoTitleEn(g.titleEn || g.title);
+    setPhotoTitleEn(g.titleEn || '');
     setPhotoCaption(g.caption || g.title);
-    setPhotoCaptionEn(g.captionEn || g.caption || g.title);
+    setPhotoCaptionEn(g.captionEn || '');
     setPhotoCategory(g.category);
     setPhotoAlbumId(g.albumId || state.albums?.[0]?.id || '');
     setPhotoUrl(g.imageUrl);
@@ -113,96 +125,68 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
   };
 
   const processGalleryQueue = async (items: FileQueueItem[]) => {
-    abortControllerRef.current = new AbortController();
-    const signal = abortControllerRef.current.signal;
-    setIsUploadingGallery(true);
-
-    for (const item of items) {
-      if (item.status !== 'waiting') continue;
-      if (signal.aborted) break;
-
-      setGalleryQueueItems((prev) =>
-        prev.map((it) => (it.id === item.id ? { ...it, status: 'uploading', progress: 5 } : it))
-      );
-
-      try {
-        const res = await ApiClient.uploadImage(
-          item.file,
-          (pct) => {
-            setGalleryQueueItems((prev) =>
-              prev.map((it) => (it.id === item.id ? { ...it, progress: pct } : it))
-            );
-          },
-          'gallery',
-          signal
-        );
-
-        if (res.url) {
-          if (!editingPhotoId) {
-            setStagedUploads((prev) => [
-              ...prev,
-              {
-                url: res.url,
-                filename: res.filename,
-                title: photoTitle.trim() || item.name.replace(/\.[^/.]+$/, '') || 'Photo',
-                titleEn: photoTitleEn.trim() || item.name.replace(/\.[^/.]+$/, '') || 'Photo',
-                caption: photoCaption.trim() || item.name || 'Photo',
-                captionEn: photoCaptionEn.trim() || item.name || 'Photo',
-              },
-            ]);
-          } else {
-            setPhotoUrl(res.url);
-          }
-
-          setGalleryQueueItems((prev) =>
-            prev.map((it) =>
-              it.id === item.id ? { ...it, status: 'done', progress: 100, url: res.url } : it
-            )
-          );
+    await executeUploadQueue({
+      coordinator: queueCoordinatorRef.current,
+      items,
+      uploadFile: (file, onProgress, signal) =>
+        ApiClient.uploadImage(file, onProgress, 'gallery', signal),
+      formatError: (err) => formatUploadErrorMessage(err, lang),
+      onRunningChange: setIsUploadingGallery,
+      onQueueUpdate: setGalleryQueueItems,
+      onItemSuccess: (item, res) => {
+        if (!editingPhotoId) {
+          setStagedUploads((prev) => [
+            ...prev,
+            {
+              url: res.url,
+              filename: res.filename,
+              title: photoTitle.trim() || item.name.replace(/\.[^/.]+$/, '') || 'Photo',
+              titleEn: photoTitleEn.trim() || item.name.replace(/\.[^/.]+$/, '') || 'Photo',
+              caption: photoCaption.trim() || item.name || 'Photo',
+              captionEn: photoCaptionEn.trim() || item.name || 'Photo',
+            },
+          ]);
+        } else {
+          setPhotoUrl(res.url);
         }
-      } catch (err: unknown) {
-        if (signal.aborted) break;
-        const errMsg = formatUploadErrorMessage(err, lang);
-        setGalleryQueueItems((prev) =>
-          prev.map((it) => (it.id === item.id ? { ...it, status: 'failed', error: errMsg } : it))
-        );
-      }
-    }
-
-    setIsUploadingGallery(false);
-    abortControllerRef.current = null;
+      },
+    });
   };
 
   const handleRetryGalleryQueueItem = (id: string) => {
+    if (queueCoordinatorRef.current.isRunning()) return;
     const updated = galleryQueueItems.map((it) =>
       it.id === id ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
     );
     setGalleryQueueItems(updated);
-    processGalleryQueue(updated);
+    void processGalleryQueue(updated);
   };
 
   const handleRetryAllFailedGalleryQueue = () => {
+    if (queueCoordinatorRef.current.isRunning()) return;
     const updated = galleryQueueItems.map((it) =>
       it.status === 'failed' ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
     );
     setGalleryQueueItems(updated);
-    processGalleryQueue(updated);
+    void processGalleryQueue(updated);
   };
 
   const handleMultiPhotoFileSelect = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (queueCoordinatorRef.current.isRunning() || !files || files.length === 0) return;
     const fileArray = Array.from(files);
 
     if (fileArray.length > 20) {
-      setGalleryUploadError(
+      const msg =
         lang === 'mr'
           ? 'एका वेळी कमाल २० फोटो निवडता येतील.'
-          : 'Maximum 20 photos can be selected at a time.'
-      );
+          : 'Maximum 20 photos can be selected at a time.';
+      setGalleryUploadError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     setGalleryUploadError(null);
+    queueCoordinatorRef.current.clearCompleted();
     const newItems: FileQueueItem[] = fileArray.map((f, i) => ({
       id: `${Date.now()}-${i}-${f.name}`,
       file: f,
@@ -212,11 +196,42 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
       progress: 0,
     }));
     setGalleryQueueItems(newItems);
-    processGalleryQueue(newItems);
+    void processGalleryQueue(newItems);
   };
 
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
+    const orderErr = validateNonNegativeInt(
+      photoDisplayOrder,
+      lang,
+      'प्रदर्शन क्रम',
+      'Display Order'
+    );
+    const titleErr = editingPhotoId || (stagedUploads.length === 0 && Boolean(photoUrl.trim()))
+      ? validateRequiredText(photoTitle, lang, 'छायाचित्र नाव (मराठी)', 'Photo Title (Marathi)', 255)
+      : null;
+    const urlErr =
+      stagedUploads.length === 0
+        ? validateImageSourceUrl(photoUrl, lang, {
+            required: Boolean(editingPhotoId) || !photoUrl.trim(),
+            maxLength: 500,
+            labelMr: 'छायाचित्र लिंक',
+            labelEn: 'Photo URL',
+          })
+        : null;
+
+    const nextErrors: FieldErrorMap<'title' | 'photoUrl' | 'displayOrder'> = {
+      title: titleErr || undefined,
+      photoUrl: urlErr || undefined,
+      displayOrder: orderErr || undefined,
+    };
+    setPhotoErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
+      return;
+    }
+
     await executeSavePhoto({
       lang,
       isSavingPhotoRef,
@@ -253,11 +268,12 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
       } else {
         showToast(
           res.error ||
-            (lang === 'mr' ? 'छायाचित्र हटवता आले नाही.' : 'Failed to delete photo.')
+            (lang === 'mr' ? 'छायाचित्र हटवता आले नाही.' : 'Failed to delete photo.'),
+          'error'
         );
       }
     } catch (err: any) {
-      showToast(err?.message || (lang === 'mr' ? 'त्रुटी आली.' : 'An error occurred.'));
+      showToast(err?.message || (lang === 'mr' ? 'त्रुटी आली.' : 'An error occurred.'), 'error');
     } finally {
       setIsDeletingPhotoId(null);
     }
@@ -287,7 +303,12 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
     isSavingPhotoRef,
     editingPhotoId,
     photoTitle,
-    setPhotoTitle,
+    setPhotoTitle: (v: string) => {
+      setPhotoTitle(v);
+      if (photoErrors.title) setPhotoErrors((p) => ({ ...p, title: undefined }));
+    },
+    photoErrors,
+    setPhotoErrors,
     photoTitleEn,
     setPhotoTitleEn,
     photoCaption,
@@ -299,9 +320,15 @@ export function useGalleryPhotos({ lang, showToast }: UseGalleryPhotosProps) {
     photoAlbumId,
     setPhotoAlbumId,
     photoUrl,
-    setPhotoUrl,
+    setPhotoUrl: (v: string) => {
+      setPhotoUrl(v);
+      if (photoErrors.photoUrl) setPhotoErrors((p) => ({ ...p, photoUrl: undefined }));
+    },
     photoDisplayOrder,
-    setPhotoDisplayOrder,
+    setPhotoDisplayOrder: (v: number) => {
+      setPhotoDisplayOrder(v);
+      if (photoErrors.displayOrder) setPhotoErrors((p) => ({ ...p, displayOrder: undefined }));
+    },
     photoFeaturedHome,
     setPhotoFeaturedHome,
     photoPublished,

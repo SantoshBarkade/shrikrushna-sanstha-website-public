@@ -3,16 +3,39 @@
 # API Directory Configuration (.htaccess)
 # ==============================================================================
 
-<IfModule mod_php.c>
-    php_value upload_max_filesize 100M
-    php_value post_max_size 110M
-    php_value max_execution_time 300
-    php_value max_input_time 300
+# Deny direct HTTP access to internal authentication helper library
+<Files "auth_helper.php">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule mod_access_compat.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</Files>
+
+# Pass Authorization header through to PHP under CGI / FastCGI / mod_proxy_fcgi
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
 </IfModule>
 
-<IfModule mod_php8.c>
-    php_value upload_max_filesize 100M
-    php_value post_max_size 110M
-    php_value max_execution_time 300
-    php_value max_input_time 300
-</IfModule>
+<Files "upload.php">
+    <IfModule mod_php.c>
+        php_value upload_max_filesize 100M
+        php_value post_max_size 110M
+        php_value max_execution_time 300
+        php_value max_input_time 300
+    </IfModule>
+
+    <IfModule mod_php8.c>
+        php_value upload_max_filesize 100M
+        php_value post_max_size 110M
+        php_value max_execution_time 300
+        php_value max_input_time 300
+    </IfModule>
+</Files>

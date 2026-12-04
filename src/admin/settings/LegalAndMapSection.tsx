@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ShieldCheck, MapPin, Loader2, CheckCircle2, HelpCircle } from 'lucide-react';
 import { useSanstha } from '../../context/SansthaContext';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { validateGoogleMapsEmbedUrl } from '../../utils/adminValidation';
 
 interface LegalAndMapSectionProps {
   lang: 'mr' | 'en';
@@ -19,6 +21,7 @@ export const LegalAndMapSection: React.FC<LegalAndMapSectionProps> = ({
   const [darpanInput, setDarpanInput] = useState(state.contactInfo?.darpanId || '');
   const [mapEmbedInput, setMapEmbedInput] = useState(state.contactInfo?.mapEmbedUrl || '');
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [mapEmbedError, setMapEmbedError] = useState<string | null>(null);
 
   useEffect(() => {
     if (state.contactInfo) {
@@ -41,6 +44,13 @@ export const LegalAndMapSection: React.FC<LegalAndMapSectionProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const mapErr = validateGoogleMapsEmbedUrl(mapEmbedInput, lang);
+    if (mapErr) {
+      setMapEmbedError(mapErr);
+      showToast(mapErr);
+      return;
+    }
+    setMapEmbedError(null);
     setIsSaving(true);
     try {
       const res = await updateContactInfo({
@@ -86,7 +96,7 @@ export const LegalAndMapSection: React.FC<LegalAndMapSectionProps> = ({
         </span>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-4">
+      <form noValidate onSubmit={handleSave} className="space-y-4">
         {/* 12A, 80G, Darpan ID */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
@@ -150,11 +160,18 @@ export const LegalAndMapSection: React.FC<LegalAndMapSectionProps> = ({
           <input
             type="url"
             value={mapEmbedInput}
-            onChange={(e) => setMapEmbedInput(e.target.value)}
+            aria-invalid={Boolean(mapEmbedError)}
+            onChange={(e) => {
+              setMapEmbedInput(e.target.value);
+              if (mapEmbedError) setMapEmbedError(null);
+            }}
             placeholder="https://www.google.com/maps/embed?pb=..."
             maxLength={500}
-            className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+            className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+              mapEmbedError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={mapEmbedError} />
           <div className="flex items-start gap-1.5 p-2.5 rounded-lg bg-[#FAF8F3] border border-[#E2DACB] text-[11px] text-[#55635B]">
             <HelpCircle className="w-4 h-4 text-[#B58A4A] shrink-0 mt-0.5" />
             <p className="leading-relaxed">

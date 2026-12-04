@@ -84,9 +84,10 @@ class VideoUpload {
         $postMaxBytes = self::parseIniBytes($postMaxSizeStr);
         if ($postMaxBytes > 0 && $contentLength > $postMaxBytes) {
             $limitMb = round($postMaxBytes / 1048576);
-            sendJsonResponse(400, [
+            sendJsonResponse(413, [
                 'status'  => 'error',
                 'success' => false,
+                'code'    => 'FILE_TOO_LARGE',
                 'message' => 'अपलोड आकार सर्व्हर मर्यादेपेक्षा जास्त आहे (कमाल ' . $limitMb . ' MB). (Upload size exceeds server post_max_size limit of ' . $limitMb . ' MB.)'
             ]);
         }
@@ -132,25 +133,29 @@ class VideoUpload {
         $origName = is_scalar($file['name'] ?? null) ? (string)$file['name'] : 'video.mp4';
         $rawExt = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
         if ($rawExt !== self::ALLOWED_EXT) {
-            sendJsonResponse(400, [
+            sendJsonResponse(415, [
                 'status'  => 'error',
                 'success' => false,
+                'code'    => 'UNSUPPORTED_VIDEO',
                 'message' => 'केवळ .mp4 व्हिडिओ फाइल्स समर्थित आहेत. (Only .mp4 video files are supported.)'
             ]);
         }
 
-        // 5. Verify real MIME type using finfo
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mime = $finfo->file($tmpPath);
-        if ($mime !== self::ALLOWED_MIME) {
-            sendJsonResponse(400, [
-                'status'  => 'error',
-                'success' => false,
-                'message' => 'अवैध व्हिडिओ फॉरमॅट (केवळ video/mp4 समर्थित). (Invalid video MIME type. Only video/mp4 is allowed.)'
-            ]);
+        // 5. Verify real MIME type using finfo (when extension is loaded)
+        if (extension_loaded('fileinfo')) {
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime = (string)$finfo->file($tmpPath);
+            if ($mime !== self::ALLOWED_MIME) {
+                sendJsonResponse(415, [
+                    'status'  => 'error',
+                    'success' => false,
+                    'code'    => 'UNSUPPORTED_VIDEO',
+                    'message' => 'अवैध व्हिडिओ फॉरमॅट (केवळ video/mp4 समर्थित). (Invalid video MIME type. Only video/mp4 is allowed.)'
+                ]);
+            }
         }
 
-        // 6. Verify MP4 binary header: bytes 4-8 must equal "ftyp"
+        // 6. Verify MP4 binary header: bytes 4-8 must equal "ftyp" and not be HEIC/HEIF container
         $handle = @fopen($tmpPath, 'rb');
         if (!$handle) {
             sendJsonResponse(500, [
@@ -159,22 +164,40 @@ class VideoUpload {
                 'message' => 'व्हिडिओ फाइल वाचता आली नाही. (Failed to read uploaded file.)'
             ]);
         }
-        $header = fread($handle, 12);
+        $header = fread($handle, 16);
         fclose($handle);
         if (strlen($header) < 8 || substr($header, 4, 4) !== 'ftyp') {
-            sendJsonResponse(400, [
+            sendJsonResponse(415, [
                 'status'  => 'error',
                 'success' => false,
+                'code'    => 'UNSUPPORTED_VIDEO',
                 'message' => 'अवैध MP4 फाइल हेडर (ftyp बॉक्स सापडला नाही). (Invalid MP4 header: ftyp box missing.)'
+            ]);
+        }
+        if (strlen($header) >= 12 && preg_match('/heic|heix|mif1|msf1/i', substr($header, 8, 8))) {
+            sendJsonResponse(415, [
+                'status'  => 'error',
+                'success' => false,
+                'code'    => 'UNSUPPORTED_HEIC',
+                'message' => 'ही HEIC प्रतिमा आहे, वैध MP4 व्हिडिओ नाही. (HEIC container is not a valid MP4 video.)'
             ]);
         }
 
         // 7. Enforce size limit (max 100 MB)
         $fileSize = (int)filesize($tmpPath);
-        if ($fileSize <= 0 || $fileSize > self::MAX_FILE_SIZE_BYTES) {
+        if ($fileSize <= 0) {
             sendJsonResponse(400, [
                 'status'  => 'error',
                 'success' => false,
+                'code'    => 'EMPTY_FILE',
+                'message' => 'व्हिडिओ फाइल रिक्त किंवा अमान्य आहे. (Video file is empty or invalid.)'
+            ]);
+        }
+        if ($fileSize > self::MAX_FILE_SIZE_BYTES) {
+            sendJsonResponse(413, [
+                'status'  => 'error',
+                'success' => false,
+                'code'    => 'FILE_TOO_LARGE',
                 'message' => 'व्हिडिओ फाइल आकार १०० MB पेक्षा जास्त असू नये. (Video file size must not exceed 100 MB.)'
             ]);
         }
@@ -214,9 +237,13 @@ class VideoUpload {
                 (file_name, original_name, file_path, file_type, mime_type, file_size_bytes, uploaded_by)
                 VALUES (:fn, :orig, :fp, :ft, :mime, :size, :up)
             ");
+            $safeOrigName = mb_substr(basename($origName), 0, 255, 'UTF-8');
+            if ($safeOrigName === '') {
+                $safeOrigName = $safeFilename;
+            }
             $insMedia->execute([
                 ':fn'   => $safeFilename,
-                ':orig' => basename($origName) ?: $safeFilename,
+                ':orig' => $safeOrigName,
                 ':fp'   => $serverRelativeUrl,
                 ':ft'   => 'other',
                 ':mime' => 'video/mp4',
@@ -226,6 +253,13 @@ class VideoUpload {
             $mediaId = (int)$db->lastInsertId();
         } catch (PDOException $e) {
             error_log("Failed to register video upload in media_files: " . $e->getMessage());
+            @unlink($destination);
+            sendJsonResponse(500, [
+                'status'  => 'error',
+                'success' => false,
+                'code'    => 'DB_REGISTER_ERROR',
+                'message' => 'मीडिया लायब्ररीमध्ये व्हिडिओ नोंद करण्यात त्रुटी आली. (Failed to register video upload in media library.)'
+            ]);
         }
 
         // 10. Send structured JSON response matching image upload shape + fileType and size

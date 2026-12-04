@@ -19,6 +19,15 @@ export interface MediaModalsProps {
   setMediaToDelete: (m: MediaFileItem | null) => void;
   isDeleting: boolean;
   handleConfirmDelete: () => void;
+  bulkDeleteModal: {
+    mode: 'selected' | 'all_unused';
+    files: MediaFileItem[];
+  } | null;
+  setBulkDeleteModal: (
+    m: { mode: 'selected' | 'all_unused'; files: MediaFileItem[] } | null
+  ) => void;
+  isBulkDeleting: boolean;
+  handleConfirmBulkDelete: () => void;
 }
 
 export const MediaModals: React.FC<MediaModalsProps> = ({
@@ -37,6 +46,10 @@ export const MediaModals: React.FC<MediaModalsProps> = ({
   setMediaToDelete,
   isDeleting,
   handleConfirmDelete,
+  bulkDeleteModal,
+  setBulkDeleteModal,
+  isBulkDeleting,
+  handleConfirmBulkDelete,
 }) => {
   return (
     <>
@@ -49,7 +62,7 @@ export const MediaModals: React.FC<MediaModalsProps> = ({
           }}
         >
           <div
-            className="bg-white border border-[#D8CEBE] rounded-2xl overflow-hidden max-w-lg w-full shadow-2xl p-6 space-y-5"
+            className="bg-white border border-[#D8CEBE] rounded-2xl overflow-y-auto max-h-[90vh] max-w-lg w-full shadow-2xl p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#E2DACB] pb-3">
@@ -144,7 +157,7 @@ export const MediaModals: React.FC<MediaModalsProps> = ({
           onClick={() => setInUseBlockedMedia(null)}
         >
           <div
-            className="bg-white border border-amber-300 rounded-2xl overflow-hidden max-w-md w-full shadow-2xl p-6 space-y-5"
+            className="bg-white border border-amber-300 rounded-2xl overflow-y-auto max-h-[90vh] max-w-md w-full shadow-2xl p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
@@ -205,7 +218,7 @@ export const MediaModals: React.FC<MediaModalsProps> = ({
           }}
         >
           <div
-            className="bg-white border border-red-200 rounded-2xl overflow-hidden max-w-md w-full shadow-2xl p-6 space-y-5"
+            className="bg-white border border-red-200 rounded-2xl overflow-y-auto max-h-[90vh] max-w-md w-full shadow-2xl p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
@@ -248,6 +261,87 @@ export const MediaModals: React.FC<MediaModalsProps> = ({
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{lang === 'mr' ? 'हटवा' : 'Delete'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Bulk Delete Confirmation Modal for Unreferenced Files */}
+      {bulkDeleteModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => {
+            if (!isBulkDeleting) setBulkDeleteModal(null);
+          }}
+        >
+          <div
+            className="bg-white border border-red-200 rounded-2xl overflow-y-auto max-h-[90vh] max-w-lg w-full shadow-2xl p-5 sm:p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+
+            <div className="text-center space-y-2">
+              <h3 className="font-serif font-bold text-lg text-[#244A3A]">
+                {lang === 'mr'
+                  ? `${bulkDeleteModal.files.length} अप्रयुक्त फाइल्स कायमच्या हटवायच्या का?`
+                  : `Delete ${bulkDeleteModal.files.length} unused file(s) permanently?`}
+              </h3>
+              <p className="text-xs text-[#55635B] leading-relaxed">
+                {lang === 'mr'
+                  ? 'या अप्रयुक्त फाइल्स सर्व्हर डिस्क आणि डेटाबेसमधून कायमच्या हटवल्या जातील. हटवण्यापूर्वी बॅकएंड सर्व वेबसाइट विभागांमध्ये शून्य वापर असल्याची पुन्हा खात्री करेल; कोणतीही फाइल वापरात आढळल्यास ती आपोआप सुरक्षित ठेवली जाईल.'
+                  : 'These unreferenced files will be permanently removed from both the database and disk. Before deleting each file, the backend will independently re-verify zero references across every CMS table and skip any referenced file.'}
+              </p>
+            </div>
+
+            {bulkDeleteModal.files.length > 0 && (
+              <div className="bg-[#FAF8F3] border border-[#E2DACB] rounded-xl p-3 max-h-40 overflow-y-auto space-y-1 text-[11px] font-mono text-[#55635B]">
+                {bulkDeleteModal.files.slice(0, 12).map((f) => (
+                  <div key={f.id} className="truncate">
+                    • {f.fileName}
+                  </div>
+                ))}
+                {bulkDeleteModal.files.length > 12 && (
+                  <div className="text-[#7A5C32] font-sans font-semibold pt-1">
+                    {lang === 'mr'
+                      ? `+ आणखी ${bulkDeleteModal.files.length - 12} अप्रयुक्त फाइल्स...`
+                      : `+ ${bulkDeleteModal.files.length - 12} more unused file(s)...`}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E2DACB]">
+              <button
+                type="button"
+                onClick={() => setBulkDeleteModal(null)}
+                disabled={isBulkDeleting}
+                className="px-4 py-2 bg-white hover:bg-[#FAF8F3] border border-[#D8CEBE] text-xs font-semibold text-[#55635B] rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {lang === 'mr' ? 'रद्द करा' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmBulkDelete}
+                disabled={isBulkDeleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+              >
+                {isBulkDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{lang === 'mr' ? 'हटवत आहे...' : 'Deleting...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'mr'
+                        ? `${bulkDeleteModal.files.length} फाइल्स हटवा`
+                        : `Delete ${bulkDeleteModal.files.length} File(s)`}
+                    </span>
                   </>
                 )}
               </button>

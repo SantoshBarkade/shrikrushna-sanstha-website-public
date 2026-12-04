@@ -1,0 +1,44 @@
+# Prevent directory browsing
+<IfModule mod_autoindex.c>
+    Options -Indexes
+</IfModule>
+
+# Disable script execution in uploads directory
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|inc|cgi|pl|py|sh|bash|html|htm|svg|svgz)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule mod_access_compat.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+    <IfModule mod_mime.c>
+        SetHandler default-handler
+    </IfModule>
+</FilesMatch>
+
+# Legacy mod_php engine disable (wrapped to prevent HTTP 500 under PHP-FPM / FastCGI)
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps
+    AddType video/mp4 .mp4
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Universal MIME sniffing protection
+    Header set X-Content-Type-Options "nosniff"
+
+    # CSP for image and video assets only
+    <FilesMatch "(?i)\.(jpg|jpeg|png|webp|gif|mp4)$">
+        Header set Content-Security-Policy "default-src 'none'"
+    </FilesMatch>
+</IfModule>

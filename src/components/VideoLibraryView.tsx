@@ -3,6 +3,7 @@ import { useSanstha } from '../context/SansthaContext';
 import { VideoItem, CategoryKey } from '../types';
 import { getCategoryLabel } from '../utils/i18n';
 import { getYouTubeEmbedUrl, getYouTubeThumbnail, isYouTubeUrl, isValidHttpUrl, resolveVideoUrl } from '../utils/youtube';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Play,
   Calendar,
@@ -16,8 +17,6 @@ import {
   ShieldCheck,
   Award
 } from 'lucide-react';
-
-const FALLBACK_THUMB = '/sanstha-building-art.jpg';
 
 import { Card3D } from './Card3D';
 import { TransparencyBanner } from '../shared/TransparencyBanner';
@@ -199,9 +198,9 @@ export const VideoLibraryView: React.FC = () => {
               const categoryLabel = getCategoryLabel(video.category, lang);
               const isYt = isYouTubeUrl(video.videoUrl);
               const resolvedThumb =
-                video.thumbnailUrl ||
+                resolveMediaUrl(video.thumbnailUrl) ||
                 getYouTubeThumbnail(video.videoUrl) ||
-                FALLBACK_THUMB;
+                '';
 
               return (
                 <Card3D
@@ -213,22 +212,21 @@ export const VideoLibraryView: React.FC = () => {
                 >
                   <div>
                     {/* Thumbnail Stage */}
-                    <div className="relative aspect-16/10 overflow-hidden bg-slate-900">
-                      <img
-                        src={resolvedThumb}
-                        alt={title}
-                        width={640}
-                        height={400}
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          const img = e.currentTarget as HTMLImageElement;
-                          if (img.src !== FALLBACK_THUMB) {
-                            img.src = FALLBACK_THUMB;
-                          }
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
+                    <div className="relative aspect-16/10 overflow-hidden bg-gradient-to-br from-[#061A3C] via-[#0B2A5B] to-[#04122B]">
+                      {resolvedThumb ? (
+                        <img
+                          src={resolvedThumb}
+                          alt={title}
+                          width={640}
+                          height={400}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : null}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent transition-opacity" />
 
                       {/* Top Badges */}
@@ -335,12 +333,12 @@ export const VideoLibraryView: React.FC = () => {
           onClick={handleCloseModal}
         >
           <div
-            className="bg-slate-900 border border-slate-700/80 rounded-2xl overflow-hidden max-w-3xl w-full shadow-2xl relative"
+            className="bg-slate-900 border border-slate-700/80 rounded-2xl overflow-hidden max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-4 py-3 bg-[#061A3C] text-white flex items-center justify-between border-b border-slate-700">
-              <div className="flex items-center gap-2.5 truncate pr-3">
+            <div className="px-4 py-3 bg-[#061A3C] text-white flex items-center justify-between border-b border-slate-700 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0 truncate pr-3">
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
                   {getCategoryLabel(playingVideo.category, lang)}
                 </span>
@@ -376,7 +374,7 @@ export const VideoLibraryView: React.FC = () => {
                     controls
                     playsInline
                     preload="metadata"
-                    poster={playingVideo.thumbnailUrl || getYouTubeThumbnail(playingVideo.videoUrl) || undefined}
+                    poster={resolveMediaUrl(playingVideo.thumbnailUrl) || getYouTubeThumbnail(playingVideo.videoUrl) || undefined}
                     onLoadedData={() => setIsVideoLoading(false)}
                     onCanPlay={() => setIsVideoLoading(false)}
                     onError={() => {
@@ -410,17 +408,20 @@ export const VideoLibraryView: React.FC = () => {
                             : 'The video stream may be unavailable, restricted, or in an unsupported format.'}
                         </p>
                       </div>
-                      {playingVideo.videoUrl && isValidHttpUrl(playingVideo.videoUrl) && (
-                        <a
-                          href={playingVideo.videoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>{lang === 'mr' ? 'थेट लिंक उघडा' : 'Open Video Link'}</span>
-                        </a>
-                      )}
+                      {(() => {
+                        const fallbackLink = resolveVideoUrl(playingVideo.videoUrl);
+                        return fallbackLink && isValidHttpUrl(fallbackLink) ? (
+                          <a
+                            href={fallbackLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>{lang === 'mr' ? 'थेट लिंक उघडा' : 'Open Video Link'}</span>
+                          </a>
+                        ) : null;
+                      })()}
                     </div>
                   )}
                 </>

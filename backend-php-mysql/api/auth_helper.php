@@ -5,6 +5,21 @@
  * Enforces database-backed Bearer Token validation (SHA-256 hashed).
  */
 
+if (PHP_SAPI !== 'cli') {
+    $scriptFilename = (string)($_SERVER['SCRIPT_FILENAME'] ?? '');
+    $scriptBase = $scriptFilename !== '' ? basename($scriptFilename) : '';
+    $scriptReal = $scriptFilename !== '' ? realpath($scriptFilename) : false;
+    if (
+        $scriptFilename === '' ||
+        $scriptBase === basename(__FILE__) ||
+        $scriptReal === __FILE__
+    ) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=UTF-8');
+        exit('Access Denied');
+    }
+}
+
 require_once __DIR__ . '/../config/database.php';
 
 /**
@@ -41,22 +56,30 @@ function getClientIpAddress(): string {
 
 /**
  * Extracts and sanitizes the Bearer token from the incoming HTTP request.
+ *
+ * Checks standard HTTP_AUTHORIZATION first, then REDIRECT_HTTP_AUTHORIZATION
+ * (populated by Apache mod_rewrite E=HTTP_AUTHORIZATION on shared CGI/FastCGI/cPanel hosts
+ * where CGIPassAuth On may be restricted by AllowOverride), then Authorization / apache_request_headers().
  */
 function getBearerToken(): ?string {
     $header = null;
 
     if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
-        $header = trim($_SERVER['HTTP_AUTHORIZATION']);
+        $header = trim((string) $_SERVER['HTTP_AUTHORIZATION']);
+    } elseif (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+        $header = trim((string) $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
     } elseif (isset($_SERVER['Authorization'])) {
-        $header = trim($_SERVER['Authorization']);
+        $header = trim((string) $_SERVER['Authorization']);
     } elseif (function_exists('apache_request_headers')) {
         $requestHeaders = apache_request_headers();
-        $requestHeaders = array_combine(
-            array_map('ucwords', array_keys($requestHeaders)),
-            array_values($requestHeaders)
-        );
+        $requestHeaders = is_array($requestHeaders)
+            ? array_combine(
+                array_map('ucwords', array_keys($requestHeaders)),
+                array_values($requestHeaders)
+            )
+            : [];
         if (isset($requestHeaders['Authorization'])) {
-            $header = trim($requestHeaders['Authorization']);
+            $header = trim((string) $requestHeaders['Authorization']);
         }
     }
 
@@ -65,6 +88,25 @@ function getBearerToken(): ?string {
     }
 
     return null;
+}
+
+/**
+ * Checks whether a UTC 'Y-m-d H:i:s' session expiry timestamp has elapsed.
+ * Parses explicitly in UTC so host php.ini date.timezone settings cannot skew checks.
+ */
+function isUtcSessionExpired(?string $expiresAt, ?int $nowTs = null): bool {
+    $trimmed = trim((string)$expiresAt);
+    if ($trimmed === '') {
+        return true;
+    }
+
+    $utc = new DateTimeZone('UTC');
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $trimmed, $utc);
+    if (!$parsed instanceof DateTimeImmutable || $parsed->format('Y-m-d H:i:s') !== $trimmed) {
+        return true;
+    }
+
+    return $parsed->getTimestamp() <= ($nowTs ?? time());
 }
 
 /**
@@ -122,7 +164,7 @@ function authenticateAdmin(PDO $db): array {
             exit();
         }
 
-        if (strtotime($session['expires_at']) <= time()) {
+        if (isUtcSessionExpired(isset($session['expires_at']) ? (string)$session['expires_at'] : null)) {
             http_response_code(401);
             echo json_encode([
                 "status" => "error",

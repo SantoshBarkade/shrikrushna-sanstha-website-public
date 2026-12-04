@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { ApiClient } from '../api';
 import { InquiryCounts, VolunteerCounts } from '../types';
@@ -13,24 +13,37 @@ import { ConfirmProvider, useConfirm } from './shared/useConfirm';
 import { WorkspaceDirtyProvider, useWorkspaceDirty } from './shared/useWorkspaceDirty';
 import { getAdminNavItems, findNavItemByTab, AdminNavItemDef } from './shell/navItems';
 
-import { DashboardTab } from './dashboard/DashboardTab';
-import { SettingsTab } from './settings/SettingsTab';
-import { VideosTab } from './videos/VideosTab';
-import { InboxTab } from './inbox/InboxTab';
-import { VolunteersTab } from './volunteers/VolunteersTab';
-import { NewsTab } from './news/NewsTab';
-import { InitiativesTab } from './initiatives/InitiativesTab';
-import { OfficialsTab } from './officials/OfficialsTab';
-import { SchemesTab } from './schemes/SchemesTab';
-import { ReportsTab } from './reports/ReportsTab';
-import { EventsTab } from './events/EventsTab';
-import { GalleryTab } from './gallery/GalleryTab';
-import { HomePageTab } from './home-page/HomePageTab';
-import { PagesSectionsTab } from './pages-sections/PagesSectionsTab';
-import { MediaLibraryTab } from './media/MediaLibraryTab';
+const DashboardTab = lazy(() => import('./dashboard/DashboardTab').then((m) => ({ default: m.DashboardTab })));
+const SettingsTab = lazy(() => import('./settings/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const VideosTab = lazy(() => import('./videos/VideosTab').then((m) => ({ default: m.VideosTab })));
+const InboxTab = lazy(() => import('./inbox/InboxTab').then((m) => ({ default: m.InboxTab })));
+const VolunteersTab = lazy(() => import('./volunteers/VolunteersTab').then((m) => ({ default: m.VolunteersTab })));
+const NewsTab = lazy(() => import('./news/NewsTab').then((m) => ({ default: m.NewsTab })));
+const InitiativesTab = lazy(() => import('./initiatives/InitiativesTab').then((m) => ({ default: m.InitiativesTab })));
+const OfficialsTab = lazy(() => import('./officials/OfficialsTab').then((m) => ({ default: m.OfficialsTab })));
+const SchemesTab = lazy(() => import('./schemes/SchemesTab').then((m) => ({ default: m.SchemesTab })));
+const ReportsTab = lazy(() => import('./reports/ReportsTab').then((m) => ({ default: m.ReportsTab })));
+const EventsTab = lazy(() => import('./events/EventsTab').then((m) => ({ default: m.EventsTab })));
+const GalleryTab = lazy(() => import('./gallery/GalleryTab').then((m) => ({ default: m.GalleryTab })));
+const HomePageTab = lazy(() => import('./home-page/HomePageTab').then((m) => ({ default: m.HomePageTab })));
+const PagesSectionsTab = lazy(() => import('./pages-sections/PagesSectionsTab').then((m) => ({ default: m.PagesSectionsTab })));
+const MediaLibraryTab = lazy(() => import('./media/MediaLibraryTab').then((m) => ({ default: m.MediaLibraryTab })));
+
+const AdminTabLoadingFallback: React.FC<{ lang: 'mr' | 'en' }> = ({ lang }) => (
+  <div
+    className="bg-white border border-[#D8CEBE] p-8 rounded-2xl shadow-sm text-center space-y-3"
+    role="status"
+    aria-label={lang === 'mr' ? 'विभाग लोड होत आहे...' : 'Loading workspace...'}
+  >
+    <div className="w-8 h-8 border-3 border-[#244A3A] border-t-transparent rounded-full animate-spin mx-auto" />
+    <p className="text-xs font-semibold text-[#244A3A]">
+      {lang === 'mr' ? 'कृपया प्रतीक्षा करा, विभाग लोड होत आहे...' : 'Loading workspace…'}
+    </p>
+  </div>
+);
 
 const AdminShellInner: React.FC = () => {
-  const { lang, setLang, setCurrentRoute } = useSanstha();
+  const { lang, setLang, setCurrentRoute, refreshContent } = useSanstha();
   const { confirmDiscard } = useConfirm();
   const dirtyRegistry = useWorkspaceDirty();
 
@@ -46,12 +59,67 @@ const AdminShellInner: React.FC = () => {
   } = useAdminSession({ lang });
 
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ message: string; variant: 'success' | 'error' } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasAuthenticatedRef = useRef<boolean>(false);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const isLikelyErrorToast = (msg: string): boolean => {
+    const lower = msg.toLowerCase();
+    return (
+      msg.includes('त्रुटी') ||
+      msg.includes('अयशस्वी') ||
+      msg.includes('अवैध') ||
+      msg.includes('अमान्य') ||
+      msg.includes('रद्द') ||
+      msg.includes('संपर्क तुटला') ||
+      msg.includes('समर्थित नाही') ||
+      msg.includes('मर्यादेपेक्षा जास्त') ||
+      (msg.includes('कमाल') && (msg.includes('MB') || msg.includes('२०'))) ||
+      msg.includes('आवश्यक') ||
+      msg.includes('वैध') ||
+      msg.includes('पूर्णांक') ||
+      msg.includes('लहान असावी') ||
+      msg.includes('आधीची असू शकत नाही') ||
+      lower.includes('error') ||
+      lower.includes('failed') ||
+      lower.includes('invalid') ||
+      lower.includes('exceeds') ||
+      lower.includes('must be under') ||
+      lower.includes('cannot be uploaded') ||
+      lower.includes('not supported') ||
+      lower.includes('connection was lost') ||
+      lower.includes('cancelled')
+    );
   };
+
+  const showToast = (msg: string, variant?: 'success' | 'error') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    const resolvedVariant = variant ?? (isLikelyErrorToast(msg) ? 'error' : 'success');
+    setToastState({ message: msg, variant: resolvedVariant });
+    toastTimerRef.current = setTimeout(() => {
+      setToastState(null);
+    }, resolvedVariant === 'error' ? 5000 : 3500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated && !wasAuthenticatedRef.current) {
+      wasAuthenticatedRef.current = true;
+      void refreshContent({ adminPreview: true });
+    } else if (!isAuthenticated && wasAuthenticatedRef.current) {
+      wasAuthenticatedRef.current = false;
+      void refreshContent({ adminPreview: false });
+    }
+  }, [isAuthenticated, refreshContent]);
 
   const [inquiryCounts, setInquiryCounts] = useState<InquiryCounts>({
     total: 0,
@@ -91,7 +159,6 @@ const AdminShellInner: React.FC = () => {
   const [lastUsedSubTabs, setLastUsedSubTabs] = useState<Record<string, AdminTab>>({
     news_events: 'news',
     media_gallery: 'gallery',
-    programs_schemes: 'initiatives',
     messages_volunteers: 'inbox',
     org_website: 'settings',
   });
@@ -228,92 +295,94 @@ const AdminShellInner: React.FC = () => {
           handleLogout={handleGuardedLogout}
         />
 
-        <main className="lg:col-span-9 space-y-6">
-          {activeTab === 'dashboard' && (
-            <DashboardTab
-              lang={lang}
-              handleTabSwitch={handleTabSwitch}
-              inquiryCounts={inquiryCounts}
-              volunteerCounts={volunteerCounts}
-              adminProfile={adminProfile}
-            />
-          )}
+        <main className="lg:col-span-9 min-w-0 space-y-6">
+          <Suspense fallback={<AdminTabLoadingFallback lang={lang} />}>
+            {activeTab === 'dashboard' && (
+              <DashboardTab
+                lang={lang}
+                handleTabSwitch={handleTabSwitch}
+                inquiryCounts={inquiryCounts}
+                volunteerCounts={volunteerCounts}
+                adminProfile={adminProfile}
+              />
+            )}
 
-          {activeTab === 'inbox' && (
-            <InboxTab
-              lang={lang}
-              isAuthenticated={isAuthenticated}
-              showToast={showToast}
-              inquiryCounts={inquiryCounts}
-              setInquiryCounts={setInquiryCounts}
-            />
-          )}
+            {activeTab === 'inbox' && (
+              <InboxTab
+                lang={lang}
+                isAuthenticated={isAuthenticated}
+                showToast={showToast}
+                inquiryCounts={inquiryCounts}
+                setInquiryCounts={setInquiryCounts}
+              />
+            )}
 
-          {activeTab === 'volunteers' && (
-            <VolunteersTab
-              lang={lang}
-              isAuthenticated={isAuthenticated}
-              showToast={showToast}
-              volunteerCounts={volunteerCounts}
-              setVolunteerCounts={setVolunteerCounts}
-            />
-          )}
+            {activeTab === 'volunteers' && (
+              <VolunteersTab
+                lang={lang}
+                isAuthenticated={isAuthenticated}
+                showToast={showToast}
+                volunteerCounts={volunteerCounts}
+                setVolunteerCounts={setVolunteerCounts}
+              />
+            )}
 
-          {activeTab === 'officials' && (
-            <OfficialsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'officials' && (
+              <OfficialsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'videos' && (
-            <VideosTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'videos' && (
+              <VideosTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'gallery' && (
-            <GalleryTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'gallery' && (
+              <GalleryTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'initiatives' && (
-            <InitiativesTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'initiatives' && (
+              <InitiativesTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'events' && (
-            <EventsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'events' && (
+              <EventsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'news' && (
-            <NewsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'news' && (
+              <NewsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'schemes' && (
-            <SchemesTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'schemes' && (
+              <SchemesTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'reports' && (
-            <ReportsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'reports' && (
+              <ReportsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'settings' && (
-            <SettingsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'settings' && (
+              <SettingsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'homepage' && (
-            <HomePageTab
-              lang={lang}
-              showToast={showToast}
-              setActiveTab={setActiveTab}
-            />
-          )}
+            {activeTab === 'homepage' && (
+              <HomePageTab
+                lang={lang}
+                showToast={showToast}
+                setActiveTab={setActiveTab}
+              />
+            )}
 
-          {activeTab === 'pages' && (
-            <PagesSectionsTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'pages' && (
+              <PagesSectionsTab lang={lang} showToast={showToast} />
+            )}
 
-          {activeTab === 'media' && (
-            <MediaLibraryTab lang={lang} showToast={showToast} />
-          )}
+            {activeTab === 'media' && (
+              <MediaLibraryTab lang={lang} showToast={showToast} />
+            )}
+          </Suspense>
         </main>
       </div>
 
-      <AdminToast message={toastMessage} />
+      <AdminToast message={toastState?.message ?? null} variant={toastState?.variant} />
     </div>
   );
 };

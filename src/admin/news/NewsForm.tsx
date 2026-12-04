@@ -1,16 +1,26 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { CategoryKey } from '../../types';
 import { CATEGORIES } from '../shared/categories';
 import { getCategoryLabel } from '../../utils/i18n';
-import { readAndCompressImage } from '../shared/readAndCompressImage';
-import { Upload, X } from 'lucide-react';
+import { ApiClient } from '../../api';
+import { formatUploadErrorMessage } from '../shared/uploadErrors';
+import { Upload, X, Loader2, AlertCircle } from 'lucide-react';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField, EnglishOptionalHelp } from '../shared/BilingualTextField';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
+import { FileQueueItem, MultiFileUploadQueue } from '../shared/MultiFileUploadQueue';
+import { UploadQueueCoordinator, executeUploadQueue } from '../shared/uploadQueue';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap, validateImageSourceUrl } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface NewsFormProps {
   lang: 'mr' | 'en';
+  showToast?: (msg: string, variant?: 'success' | 'error') => void;
   editingNewsId: string | null;
+  fieldErrors?: FieldErrorMap<'title' | 'summary' | 'coverUrl' | 'extraUrls'>;
+  formResetKey?: number;
+  onUploadingChange?: (uploading: boolean) => void;
   newsTitle: string;
   setNewsTitle: (v: string) => void;
   newsTitleEn: string;
@@ -25,6 +35,7 @@ export interface NewsFormProps {
   setNewsUpcoming: (v: boolean) => void;
   newsCoverUrl: string;
   setNewsCoverUrl: (v: string) => void;
+  onClearCover?: () => void;
   newsExtraImages: string[];
   setNewsExtraImages: React.Dispatch<React.SetStateAction<string[]>>;
   newsExtraUrlInput: string;
@@ -45,14 +56,14 @@ export interface NewsFormProps {
 }
 
 export const NewsForm: React.FC<NewsFormProps> = ({
-  lang, editingNewsId,
+  lang, showToast, editingNewsId, fieldErrors, formResetKey = 0, onUploadingChange,
   newsTitle, setNewsTitle,
   newsTitleEn, setNewsTitleEn,
   newsDate, setNewsDate,
   newsDateEn, setNewsDateEn,
   newsCategory, setNewsCategory,
   newsUpcoming, setNewsUpcoming,
-  newsCoverUrl, setNewsCoverUrl,
+  newsCoverUrl, setNewsCoverUrl, onClearCover,
   newsExtraImages, setNewsExtraImages,
   newsExtraUrlInput, setNewsExtraUrlInput,
   newsSummary, setNewsSummary,
@@ -62,6 +73,99 @@ export const NewsForm: React.FC<NewsFormProps> = ({
   newsPublished, setNewsPublished,
   isSavingNews, handleSaveNews, handleCancelEditNews,
 }) => {
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverUploadProgress, setCoverUploadProgress] = useState(0);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+  const [extraQueueItems, setExtraQueueItems] = useState<FileQueueItem[]>([]);
+  const [isUploadingExtra, setIsUploadingExtra] = useState(false);
+  const [extraUploadError, setExtraUploadError] = useState<string | null>(null);
+  const extraQueueCoordinatorRef = useRef(new UploadQueueCoordinator());
+
+  useEffect(() => {
+    onUploadingChange?.(isUploadingCover || isUploadingExtra);
+  }, [isUploadingCover, isUploadingExtra, onUploadingChange]);
+
+  useEffect(() => {
+    extraQueueCoordinatorRef.current.cancelRun();
+    extraQueueCoordinatorRef.current.clearCompleted();
+    setExtraQueueItems([]);
+    setIsUploadingExtra(false);
+    setExtraUploadError(null);
+    setCoverUploadError(null);
+  }, [formResetKey]);
+
+  const processExtraQueue = async (items: FileQueueItem[]) => {
+    await executeUploadQueue({
+      coordinator: extraQueueCoordinatorRef.current,
+      items,
+      uploadFile: (file, onProgress, signal) =>
+        ApiClient.uploadImage(file, onProgress, 'announcements', signal),
+      formatError: (err) => formatUploadErrorMessage(err, lang),
+      onRunningChange: setIsUploadingExtra,
+      onQueueUpdate: setExtraQueueItems,
+      onItemSuccess: (_item, res) => {
+        setNewsExtraImages((prev) => (prev.includes(res.url) ? prev : [...prev, res.url]));
+      },
+    });
+  };
+
+  const handleExtraFilesSelect = (files: FileList | null) => {
+    if (extraQueueCoordinatorRef.current.isRunning() || !files || files.length === 0) return;
+    const fileArray = Array.from(files);
+    if (fileArray.length > 20) {
+      const msg =
+        lang === 'mr'
+          ? 'एका वेळी कमाल २० फोटो निवडता येतील.'
+          : 'Maximum 20 photos can be selected at a time.';
+      setExtraUploadError(msg);
+      showToast?.(msg, 'error');
+      return;
+    }
+    setExtraUploadError(null);
+    extraQueueCoordinatorRef.current.clearCompleted();
+    const newItems: FileQueueItem[] = fileArray.map((f, i) => ({
+      id: `${Date.now()}-${i}-${f.name}`,
+      file: f,
+      name: f.name,
+      size: f.size,
+      status: 'waiting',
+      progress: 0,
+    }));
+    setExtraQueueItems(newItems);
+    void processExtraQueue(newItems);
+  };
+
+  const handleRetryExtraItem = (id: string) => {
+    if (extraQueueCoordinatorRef.current.isRunning()) return;
+    const updated = extraQueueItems.map((it) =>
+      it.id === id ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
+    );
+    setExtraQueueItems(updated);
+    void processExtraQueue(updated);
+  };
+
+  const handleRetryAllExtra = () => {
+    if (extraQueueCoordinatorRef.current.isRunning()) return;
+    const updated = extraQueueItems.map((it) =>
+      it.status === 'failed' ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
+    );
+    setExtraQueueItems(updated);
+    void processExtraQueue(updated);
+  };
+
+  const handleCancelExtra = () => {
+    extraQueueCoordinatorRef.current.cancelRun();
+    setIsUploadingExtra(false);
+    setExtraQueueItems((prev) =>
+      prev.map((it) =>
+        it.status === 'uploading' || it.status === 'waiting'
+          ? { ...it, status: 'failed', error: lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.' }
+          : it
+      )
+    );
+    showToast?.(lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.', 'error');
+  };
+
   return (
     <div className="bg-white p-6 rounded-2xl border border-[#E2DACB] space-y-5">
       <div className="flex items-center justify-between">
@@ -85,7 +189,7 @@ export const NewsForm: React.FC<NewsFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={handleSaveNews} className="space-y-4">
+      <form noValidate onSubmit={handleSaveNews} className="space-y-4">
         {/* Bilingual Title Fields */}
         <BilingualTextField
           labelMr={lang === 'mr' ? 'शीर्षक (मराठी) *' : 'Title (Marathi) *'}
@@ -96,6 +200,7 @@ export const NewsForm: React.FC<NewsFormProps> = ({
           onChangeEn={setNewsTitleEn}
           placeholderMr="उदा. वार्षिक स्नेहसंमेलन व पुरस्कार वितरण"
           placeholderEn="e.g. Annual Gathering & Award Ceremony"
+          errorMr={fieldErrors?.title}
           requiredMr
         />
 
@@ -169,18 +274,56 @@ export const NewsForm: React.FC<NewsFormProps> = ({
               {lang === 'mr' ? 'कव्हर फोटो (Cover photo)' : 'Cover photo'}
             </label>
             <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#244A3A] text-white rounded-lg text-xs font-semibold cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{lang === 'mr' ? 'कव्हर निवडा' : 'Upload Cover'}</span>
+              <label
+                className={`inline-flex items-center gap-1.5 px-3 py-2 bg-[#244A3A] text-white rounded-lg text-xs font-semibold shrink-0 transition-opacity ${
+                  isUploadingCover ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#183328]'
+                }`}
+              >
+                {isUploadingCover ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isUploadingCover
+                    ? lang === 'mr'
+                      ? `अपलोड (${coverUploadProgress}%)`
+                      : `Uploading (${coverUploadProgress}%)`
+                    : lang === 'mr'
+                    ? 'कव्हर निवडा'
+                    : 'Upload Cover'}
+                </span>
                 <input
                   type="file"
                   accept={IMAGE_INPUT_ACCEPT}
+                  disabled={isUploadingCover}
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) {
-                      const dataUrl = await readAndCompressImage(file);
-                      setNewsCoverUrl(dataUrl);
+                    if (!file) return;
+                    setIsUploadingCover(true);
+                    setCoverUploadProgress(15);
+                    setCoverUploadError(null);
+                    try {
+                      const res = await ApiClient.uploadImage(
+                        file,
+                        (pct) => setCoverUploadProgress(pct),
+                        'announcements'
+                      );
+                      setNewsCoverUrl(res.url);
+                      setCoverUploadProgress(100);
+                      showToast?.(
+                        lang === 'mr'
+                          ? 'बातमीचा कव्हर फोटो अपलोड झाला!'
+                          : 'News cover uploaded successfully!'
+                      );
+                    } catch (err: unknown) {
+                      const errMsg = formatUploadErrorMessage(err, lang);
+                      setCoverUploadError(errMsg);
+                      showToast?.(errMsg, 'error');
+                    } finally {
+                      setIsUploadingCover(false);
+                      e.target.value = '';
                     }
                   }}
                 />
@@ -188,17 +331,40 @@ export const NewsForm: React.FC<NewsFormProps> = ({
               <input
                 type="text"
                 value={newsCoverUrl}
-                onChange={(e) => setNewsCoverUrl(e.target.value)}
+                aria-invalid={Boolean(coverUploadError || fieldErrors?.coverUrl)}
+                onChange={(e) => {
+                  setNewsCoverUrl(e.target.value);
+                  setCoverUploadError(null);
+                }}
                 placeholder={lang === 'mr' ? 'किंवा फोटोचा दुवा (उदा. https://...)' : 'Or photo link (e.g. https://...)'}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#D8CEBE] rounded-lg"
+                className={`w-full px-2.5 py-1.5 text-xs bg-white border rounded-lg ${
+                  coverUploadError || fieldErrors?.coverUrl ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                }`}
               />
             </div>
+            <InlineFieldError message={coverUploadError || fieldErrors?.coverUrl} />
             {newsCoverUrl && (
-              <img
-                src={newsCoverUrl}
-                alt="Cover"
-                className="w-24 h-16 object-cover rounded-lg border border-[#D8CEBE]"
-              />
+              <div className="flex items-center gap-2">
+                <img
+                  src={resolveMediaUrl(newsCoverUrl)}
+                  alt="Cover"
+                  className="w-24 h-16 object-cover rounded-lg border border-[#D8CEBE]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onClearCover) {
+                      onClearCover();
+                    } else {
+                      setNewsCoverUrl('');
+                    }
+                    setCoverUploadError(null);
+                  }}
+                  className="text-xs text-[#8F3426] underline cursor-pointer"
+                >
+                  {lang === 'mr' ? 'हटवा' : 'Clear'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -209,19 +375,30 @@ export const NewsForm: React.FC<NewsFormProps> = ({
                 : 'Additional Slide Photos'}
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#EAF2EC] text-[#244A3A] border border-[#C5DDD0] rounded-lg text-xs font-bold cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{lang === 'mr' ? 'अनेक फोटो निवडा' : 'Select Multiple Photos'}</span>
+              <label
+                className={`inline-flex items-center gap-1.5 px-3 py-2 bg-[#EAF2EC] text-[#244A3A] border border-[#C5DDD0] rounded-lg text-xs font-bold shrink-0 ${
+                  isUploadingExtra ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#d8e8dc]'
+                }`}
+              >
+                {isUploadingExtra ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isUploadingExtra
+                    ? lang === 'mr' ? 'अपलोड सुरू आहे...' : 'Uploading...'
+                    : lang === 'mr' ? 'अनेक फोटो निवडा (Multiple)' : 'Select Multiple Photos'}
+                </span>
                 <input
                   type="file"
                   accept={IMAGE_INPUT_ACCEPT}
                   multiple
+                  disabled={isUploadingExtra}
                   className="hidden"
-                  onChange={async (e) => {
-                    const files = Array.from(e.target.files || []);
-                    if (files.length === 0) return;
-                    const urls = await Promise.all(files.map(readAndCompressImage));
-                    setNewsExtraImages((prev) => [...prev, ...urls]);
+                  onChange={(e) => {
+                    handleExtraFilesSelect(e.target.files);
+                    e.target.value = '';
                   }}
                 />
               </label>
@@ -229,17 +406,39 @@ export const NewsForm: React.FC<NewsFormProps> = ({
                 <input
                   type="text"
                   value={newsExtraUrlInput}
-                  onChange={(e) => setNewsExtraUrlInput(e.target.value)}
-                  placeholder={lang === 'mr' ? 'किंवा फोटो URL टाका...' : 'Or paste photo URL...'}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#D8CEBE] rounded-lg"
+                  aria-invalid={Boolean(extraUploadError || fieldErrors?.extraUrls)}
+                  onChange={(e) => {
+                    setNewsExtraUrlInput(e.target.value);
+                    setExtraUploadError(null);
+                  }}
+                  placeholder={lang === 'mr' ? 'किंवा फोटो URL टाका (https://...)' : 'Or paste photo URL (https://...)'}
+                  className={`w-full px-2.5 py-1.5 text-xs bg-white border rounded-lg ${
+                    extraUploadError || fieldErrors?.extraUrls ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                  }`}
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    if (newsExtraUrlInput.trim()) {
-                      setNewsExtraImages((prev) => [...prev, newsExtraUrlInput.trim()]);
-                      setNewsExtraUrlInput('');
+                    const trimmed = newsExtraUrlInput.trim();
+                    if (!trimmed) {
+                      setExtraUploadError(
+                        lang === 'mr' ? 'कृपया वैध फोटो URL प्रविष्ट करा.' : 'Please enter a valid photo URL.'
+                      );
+                      return;
                     }
+                    const errMsg = validateImageSourceUrl(trimmed, lang, {
+                      maxLength: 500,
+                      labelMr: 'फोटो URL',
+                      labelEn: 'Photo URL',
+                    });
+                    if (errMsg) {
+                      setExtraUploadError(errMsg);
+                      showToast?.(errMsg, 'error');
+                      return;
+                    }
+                    setNewsExtraImages((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+                    setNewsExtraUrlInput('');
+                    setExtraUploadError(null);
                   }}
                   className="px-2.5 py-1.5 bg-[#244A3A] text-white text-xs font-bold rounded-lg shrink-0 cursor-pointer"
                 >
@@ -247,12 +446,24 @@ export const NewsForm: React.FC<NewsFormProps> = ({
                 </button>
               </div>
             </div>
+            <InlineFieldError message={extraUploadError || fieldErrors?.extraUrls} />
+            <MultiFileUploadQueue
+              lang={lang}
+              items={extraQueueItems}
+              isUploading={isUploadingExtra}
+              onRetryItem={handleRetryExtraItem}
+              onRetryAllFailed={handleRetryAllExtra}
+              onCancel={handleCancelExtra}
+              onClearDone={() =>
+                setExtraQueueItems((prev) => prev.filter((it) => it.status !== 'done'))
+              }
+            />
             {newsExtraImages.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {newsExtraImages.map((u, idx) => (
                   <div key={idx} className="relative">
                     <img
-                      src={u}
+                      src={resolveMediaUrl(u)}
                       alt=""
                       className="w-16 h-12 object-cover rounded-md border border-[#D8CEBE]"
                     />
@@ -285,6 +496,7 @@ export const NewsForm: React.FC<NewsFormProps> = ({
           onChangeEn={setNewsSummaryEn}
           placeholderMr="संक्षिप्त माहिती प्रविष्ट करा..."
           placeholderEn="Enter summary in English..."
+          errorMr={fieldErrors?.summary}
           requiredMr
           multiline
           rows={2}
@@ -319,9 +531,11 @@ export const NewsForm: React.FC<NewsFormProps> = ({
         </div>
 
         <AdminFormActions
-          isSaving={isSavingNews}
+          isSaving={isSavingNews || isUploadingCover || isUploadingExtra}
           isEditing={Boolean(editingNewsId)}
           lang={lang}
+          savingTextMr={isUploadingCover || isUploadingExtra ? 'फोटो अपलोड होत आहे...' : undefined}
+          savingTextEn={isUploadingCover || isUploadingExtra ? 'Uploading photos...' : undefined}
         />
       </form>
     </div>

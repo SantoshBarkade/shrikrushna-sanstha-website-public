@@ -2,6 +2,7 @@ import React, { useRef, useMemo } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { useCountUp } from '../utils/useCountUp';
 import { calculateAboutStatsCards } from '../utils/statsCardsHelper';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   ShieldCheck,
   Target,
@@ -579,23 +580,27 @@ export const AboutView: React.FC = () => {
               className="lg:col-span-5"
             >
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-slate-900 group">
-                <img
-                  src={siteSettings?.about_hero_image?.[lang] || siteSettings?.about_landscape_image?.[lang] || '/about-landscape.jpg'}
-                  width={531}
-                  height={398}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.dataset.fallbackApplied) {
-                      target.dataset.fallbackApplied = 'true';
-                      target.src = '/about-landscape.jpg';
-                    }
-                  }}
-                  alt={lang === 'mr' ? 'श्रीकृष्ण संस्था — ग्रामीण सेवा व निसर्गरम्य परिसर' : 'Shrikrushna Sanstha Rural Activities'}
-                  className="w-full aspect-[4/3] object-cover transition-transform duration-500 group-hover:scale-105 will-change-transform"
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                />
+                {(siteSettings?.about_hero_image?.[lang] || siteSettings?.about_landscape_image?.[lang]) ? (
+                  <img
+                    src={resolveMediaUrl(siteSettings?.about_hero_image?.[lang] || siteSettings?.about_landscape_image?.[lang] || '')}
+                    width={531}
+                    height={398}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    alt={lang === 'mr' ? 'श्रीकृष्ण संस्था — ग्रामीण सेवा व निसर्गरम्य परिसर' : 'Shrikrushna Sanstha Rural Activities'}
+                    className="w-full aspect-[4/3] object-cover transition-transform duration-500 group-hover:scale-105 will-change-transform"
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="w-full aspect-[4/3] bg-gradient-to-br from-[#061A3C] via-[#092B60] to-[#0868C9] flex items-center justify-center p-6 text-center text-white/80">
+                    <span className="font-serif text-sm font-semibold">
+                      {lang === 'mr' ? 'श्रीकृष्ण सांस्कृतिक व ग्रामीण विकास संस्था' : 'Shrikrushna Sanstha'}
+                    </span>
+                  </div>
+                )}
 
                 {/* Ambient dark gradient overlay for text readability */}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#051632]/85 via-transparent to-black/20 pointer-events-none" />
@@ -761,22 +766,26 @@ export const AboutView: React.FC = () => {
             {/* Right Editorial Card */}
             <div className="lg:col-span-5 space-y-4">
               <div className="relative rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-slate-900 group">
-                <img
-                  src={siteSettings?.about_building_image?.[lang] || '/sanstha-building.jpg'}
-                  width={496}
-                  height={310}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.dataset.fallbackApplied) {
-                      target.dataset.fallbackApplied = 'true';
-                      target.src = '/sanstha-building.jpg';
-                    }
-                  }}
-                  alt={lang === 'mr' ? 'श्रीकृष्ण संस्था कार्यालय व इमारत — नादरपूर' : 'Shrikrushna Sanstha Office Building at Nadarpur'}
-                  className="w-full aspect-[16/10] object-cover object-center transition-transform duration-500 group-hover:scale-105 will-change-transform"
-                  loading="lazy"
-                  decoding="async"
-                />
+                {siteSettings?.about_building_image?.[lang] ? (
+                  <img
+                    src={resolveMediaUrl(siteSettings?.about_building_image?.[lang])}
+                    width={496}
+                    height={310}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    alt={lang === 'mr' ? 'श्रीकृष्ण संस्था कार्यालय व इमारत — नादरपूर' : 'Shrikrushna Sanstha Office Building at Nadarpur'}
+                    className="w-full aspect-[16/10] object-cover object-center transition-transform duration-500 group-hover:scale-105 will-change-transform"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="w-full aspect-[16/10] bg-gradient-to-br from-[#061A3C] via-[#092B60] to-[#0868C9] flex items-center justify-center p-6 text-center text-white/80">
+                    <span className="font-serif text-sm font-semibold">
+                      {lang === 'mr' ? 'श्रीकृष्ण संस्था कार्यालय व केंद्र' : 'Shrikrushna Sanstha Activity Center'}
+                    </span>
+                  </div>
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
                 <div className="absolute bottom-3 left-4 right-4 text-white text-xs">
                   <span className="font-bold block text-sm">
@@ -1130,7 +1139,7 @@ export const AboutView: React.FC = () => {
                   {sec.imageUrl && (
                     <div className="rounded-xl overflow-hidden aspect-[16/9] mb-3 border border-slate-100">
                       <img
-                        src={sec.imageUrl}
+                        src={resolveMediaUrl(sec.imageUrl)}
                         alt={(lang === 'mr' ? sec.imageAltMr : sec.imageAltEn) || sec.titleMr}
                         width={640}
                         height={360}

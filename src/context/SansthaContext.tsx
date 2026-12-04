@@ -19,6 +19,7 @@ import { EMPTY_SANSTHA_STATE } from './emptyState.ts';
 import { SansthaContextType, VALID_PAGE_ROUTES } from './types.ts';
 import { TRANSLATIONS, LangMode } from '../utils/i18n.ts';
 import { ApiClient } from '../api';
+import { LatestContentRequestGuard } from './contentRefreshGuard.ts';
 
 export { EMPTY_SANSTHA_STATE } from './emptyState.ts';
 export type { SansthaContextType } from './types.ts';
@@ -62,6 +63,7 @@ export const SansthaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
+  const refreshGuardRef = useRef(new LatestContentRequestGuard());
 
   const notifyBroadcast = (action: string) => {
     try {
@@ -81,38 +83,46 @@ export const SansthaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const refreshContent = async (options: { adminPreview?: boolean } = {}) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await ApiClient.getMappedPublicContent(options);
-      if (response?.siteSettings) setSiteSettings(response.siteSettings);
-      if (response?.sansthaState) {
-        const s = response.sansthaState;
-        setState({
-          ...EMPTY_SANSTHA_STATE,
-          ...s,
-          officials: Array.isArray(s.officials) ? s.officials : [],
-          initiatives: Array.isArray(s.initiatives) ? s.initiatives : [],
-          events: Array.isArray(s.events) ? s.events : [],
-          albums: Array.isArray(s.albums) ? s.albums : [],
-          gallery: Array.isArray(s.gallery) ? s.gallery : [],
-          videos: Array.isArray(s.videos) ? s.videos : [],
-          reports: Array.isArray(s.reports) ? s.reports : [],
-          announcements: Array.isArray(s.announcements) ? s.announcements : [],
-          governmentSchemes: Array.isArray(s.governmentSchemes) ? s.governmentSchemes : [],
-          contactInfo: { ...EMPTY_SANSTHA_STATE.contactInfo, ...(s.contactInfo || {}) },
-          sitePages: Array.isArray(s.sitePages) ? s.sitePages : [],
-          pageSections: Array.isArray(s.pageSections) ? s.pageSections : [],
-        });
-        setError(null);
+    await refreshGuardRef.current.runLatest(
+      () => ApiClient.getMappedPublicContent(options),
+      {
+        onStart: () => {
+          setIsLoading(true);
+          setError(null);
+        },
+        onSuccess: (response) => {
+          if (response?.siteSettings) setSiteSettings(response.siteSettings);
+          if (response?.sansthaState) {
+            const s = response.sansthaState;
+            setState({
+              ...EMPTY_SANSTHA_STATE,
+              ...s,
+              officials: Array.isArray(s.officials) ? s.officials : [],
+              initiatives: Array.isArray(s.initiatives) ? s.initiatives : [],
+              events: Array.isArray(s.events) ? s.events : [],
+              albums: Array.isArray(s.albums) ? s.albums : [],
+              gallery: Array.isArray(s.gallery) ? s.gallery : [],
+              videos: Array.isArray(s.videos) ? s.videos : [],
+              reports: Array.isArray(s.reports) ? s.reports : [],
+              announcements: Array.isArray(s.announcements) ? s.announcements : [],
+              governmentSchemes: Array.isArray(s.governmentSchemes) ? s.governmentSchemes : [],
+              contactInfo: { ...EMPTY_SANSTHA_STATE.contactInfo, ...(s.contactInfo || {}) },
+              sitePages: Array.isArray(s.sitePages) ? s.sitePages : [],
+              pageSections: Array.isArray(s.pageSections) ? s.pageSections : [],
+            });
+            setError(null);
+          }
+        },
+        onError: (err) => {
+          const msg = err instanceof Error ? err.message : 'Failed to fetch content from server';
+          console.warn('API content fetch failed:', msg);
+          setError(msg);
+        },
+        onFinishLatest: () => {
+          setIsLoading(false);
+        },
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to fetch content from server';
-      console.warn('API content fetch failed:', msg);
-      setError(msg);
-    } finally {
-      setIsLoading(false);
-    }
+    );
   };
 
   useEffect(() => {

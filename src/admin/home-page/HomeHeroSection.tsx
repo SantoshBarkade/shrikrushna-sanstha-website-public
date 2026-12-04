@@ -2,6 +2,7 @@ import React from 'react';
 import { useHomeHero } from './useHomeHero';
 import { CheckCircle2, Info, ChevronUp, ChevronDown, Loader2 } from 'lucide-react';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
 
 export interface HomeHeroSectionProps {
   lang: 'mr' | 'en';
@@ -63,7 +64,7 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({
       </button>
 
       {isOpen && (
-        <form onSubmit={h.handleSaveHeroSection} className="p-6 space-y-6">
+        <form noValidate onSubmit={h.handleSaveHeroSection} className="p-6 space-y-6">
           <div className="p-4 rounded-xl bg-[#FAF8F3] border border-[#E2DACB] space-y-3">
             <div>
               <label className="text-xs font-bold text-[#244A3A] uppercase tracking-wider block">
@@ -121,11 +122,15 @@ export const HomeHeroSection: React.FC<HomeHeroSectionProps> = ({
                 name="heroTitleMr"
                 type="text"
                 value={h.heroTitleMr}
+                aria-invalid={Boolean(h.heroTitleError)}
                 onChange={(e) => h.setHeroTitleMr(e.target.value)}
                 placeholder="उदा. संस्कृती, शिक्षण, आरोग्य"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#244A3A]/40 focus:border-[#244A3A]"
+                className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#244A3A]/40 ${
+                  h.heroTitleError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                }`}
                 required
               />
+              <InlineFieldError message={h.heroTitleError} />
             </div>
             <div>
               <label htmlFor="home-hero-title-en" className="block text-xs font-bold text-[#244A3A]">

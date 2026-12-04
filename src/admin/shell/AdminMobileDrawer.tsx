@@ -56,7 +56,7 @@ export const AdminMobileDrawer: React.FC<AdminMobileDrawerProps> = ({
             <div className="flex items-center gap-2.5">
               <SansthaLogo variant="symbol" />
               <div>
-                <h2 className="font-serif font-bold text-base text-[#244A3A]">
+                <h2 className="font-serif font-bold text-base leading-[1.4] text-[#244A3A]">
                   {lang === 'mr' ? 'प्रशासकीय मेनू' : 'Admin Menu'}
                 </h2>
                 {adminName && (
@@ -107,14 +107,14 @@ export const AdminMobileDrawer: React.FC<AdminMobileDrawerProps> = ({
                     />
                     <div className="min-w-0">
                       <div
-                        className={`text-base font-bold leading-tight truncate ${
+                        className={`text-base font-bold leading-[1.4] pt-[1px] break-words ${
                           isActive ? 'text-white' : 'text-[#244A3A]'
                         }`}
                       >
                         {item.labelMr}
                       </div>
                       <div
-                        className={`text-xs truncate ${
+                        className={`text-xs leading-[1.35] break-words ${
                           isActive ? 'text-[#D8E6DE]' : 'text-[#7A6B58]'
                         }`}
                       >

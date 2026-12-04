@@ -10,9 +10,39 @@ coverage/
 .client_admin_handoff*
 release/
 
-# User-uploaded media
+# User-uploaded media (keep uploads/.htaccess trackable while ignoring all media)
 backend-php-mysql/uploads/
 uploads/
+!backend-php-mysql/uploads/
+backend-php-mysql/uploads/*
+!backend-php-mysql/uploads/.htaccess
 
-# Local environment notes
+# Local environment notes and readiness checklist (local-only)
 /query
+/PRODUCTION_READINESS_CHECKLIST.md
+
+# Local database backups, dumps, and temporary exports (schema.sql and upgrade_*.sql stay tracked)
+backend-php-mysql/database/backups/
+uploads_backup/
+*.sql.gz
+*.sql.bak
+*.bak
+*_backup*.sql
+*_dump*.sql
+*pre_phase*.sql
+*post_phase*.sql
+shrikrushnasanstha*.sql
+
+# Private quarantine backups and deleted media archives
+backend-php-mysql/quarantine/
+
+# Sensitive key/certificate files, root-level ZIPs, and local deploy/test artifacts
+*.pem
+*.key
+*.p12
+*.pfx
+/*.zip
+.vercel/
+.railway/
+playwright-report/
+test-results/

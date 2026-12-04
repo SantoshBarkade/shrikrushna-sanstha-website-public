@@ -3,6 +3,14 @@ import { Phone, Loader2, CheckCircle2 } from 'lucide-react';
 import { useSanstha } from '../../context/SansthaContext';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateEmail,
+  validatePhone,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface ContactAddressSectionProps {
   lang: 'mr' | 'en';
@@ -30,6 +38,9 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
   const [secretaryNameInput, setSecretaryNameInput] = useState(state.contactInfo?.secretaryNameMr || '');
   const [secretaryNameEnInput, setSecretaryNameEnInput] = useState(state.contactInfo?.secretaryNameEn || '');
   const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
+  const [contactErrors, setContactErrors] = useState<
+    FieldErrorMap<'phone' | 'email' | 'address'>
+  >({});
 
   useEffect(() => {
     if (state.contactInfo) {
@@ -72,6 +83,17 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
 
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: FieldErrorMap<'phone' | 'email' | 'address'> = {
+      phone: validatePhone(phoneInput, lang, true, 'दूरध्वनी क्रमांक', 'Phone Number') || undefined,
+      email: validateEmail(emailInput, lang, true) || undefined,
+      address: validateRequiredText(addressInput, lang, 'कार्यालयाचा पत्ता (मराठी)', 'Office Address (Marathi)', 500) || undefined,
+    };
+    setContactErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr);
+      return;
+    }
     setIsSavingContact(true);
     try {
       const res = await updateContactInfo({
@@ -125,7 +147,7 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
         </span>
       </div>
 
-      <form onSubmit={handleSaveContact} className="space-y-4">
+      <form noValidate onSubmit={handleSaveContact} className="space-y-4">
         {/* Phone and Email */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -136,10 +158,17 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
               type="text"
               required
               value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
+              aria-invalid={Boolean(contactErrors.phone)}
+              onChange={(e) => {
+                setPhoneInput(e.target.value);
+                if (contactErrors.phone) setContactErrors((p) => ({ ...p, phone: undefined }));
+              }}
               placeholder="+91 9923512482"
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                contactErrors.phone ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={contactErrors.phone} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -149,10 +178,17 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
               type="email"
               required
               value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
+              aria-invalid={Boolean(contactErrors.email)}
+              onChange={(e) => {
+                setEmailInput(e.target.value);
+                if (contactErrors.email) setContactErrors((p) => ({ ...p, email: undefined }));
+              }}
               placeholder="contact@shrikrushnasanstha.org"
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                contactErrors.email ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={contactErrors.email} />
           </div>
         </div>
 
@@ -166,10 +202,17 @@ export const ContactAddressSection: React.FC<ContactAddressSectionProps> = ({
               type="text"
               required
               value={addressInput}
-              onChange={(e) => setAddressInput(e.target.value)}
+              aria-invalid={Boolean(contactErrors.address)}
+              onChange={(e) => {
+                setAddressInput(e.target.value);
+                if (contactErrors.address) setContactErrors((p) => ({ ...p, address: undefined }));
+              }}
               placeholder="मु. पो. मांडवगण, ता. जामनेर, जि. जळगाव"
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                contactErrors.address ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={contactErrors.address} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">

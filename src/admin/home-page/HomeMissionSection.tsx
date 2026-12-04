@@ -81,8 +81,6 @@ export const HomeMissionSection: React.FC<HomeMissionSectionProps> = ({
         ? await updatePageSection(missionSectionItem.id, {
             titleMr: missionTitleMr.trim(),
             titleEn: missionTitleEn.trim(),
-            subtitleMr: 'Mission & Vision',
-            subtitleEn: 'Mission & Vision',
             contentMr: missionContentMr.trim(),
             contentEn: missionContentEn.trim(),
             isPublished: isMissionPublished,
@@ -92,7 +90,7 @@ export const HomeMissionSection: React.FC<HomeMissionSectionProps> = ({
             sectionKey: 'mission',
             titleMr: missionTitleMr.trim(),
             titleEn: missionTitleEn.trim(),
-            subtitleMr: 'Mission & Vision',
+            subtitleMr: 'ध्येय विधान',
             subtitleEn: 'Mission & Vision',
             contentMr: missionContentMr.trim(),
             contentEn: missionContentEn.trim(),

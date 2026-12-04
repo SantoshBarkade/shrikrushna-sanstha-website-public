@@ -52,7 +52,13 @@ class Crud {
             $pubCol = $config['published_column'] ?? 'published';
             $whereParts[] = "{$pubCol} = :is_pub";
             $params[':is_pub'] = 1;
+            if (!empty($config['public_where'])) {
+                $whereParts[] = '(' . $config['public_where'] . ')';
+            }
         } elseif (isset($query['published'])) {
+            if (!is_scalar($query['published'])) {
+                Response::error('Invalid published parameter.', 400);
+            }
             $pubCol = $config['published_column'] ?? 'published';
             $whereParts[] = "{$pubCol} = :is_pub";
             $params[':is_pub'] = (int)$query['published'];
@@ -60,9 +66,12 @@ class Crud {
 
         if (!empty($config['filter_params']) && is_array($config['filter_params'])) {
             foreach ($config['filter_params'] as $paramName => $colName) {
-                if (!empty($query[$paramName])) {
+                if (isset($query[$paramName]) && $query[$paramName] !== '') {
+                    if (!is_scalar($query[$paramName])) {
+                        Response::error("Invalid filter parameter: {$paramName}.", 400);
+                    }
                     $whereParts[] = "{$colName} = :qp_{$paramName}";
-                    $params[":qp_{$paramName}"] = $query[$paramName];
+                    $params[":qp_{$paramName}"] = (string)$query[$paramName];
                 }
             }
         }
@@ -92,16 +101,19 @@ class Crud {
                 $data = ($config['afterFetch'])($db, $data, $isAdmin);
             }
 
-            // If single item ID / key / slug requested, filter to that item
-            $filterKey = trim((string)($query['id'] ?? ($query['key'] ?? ($query['slug'] ?? ''))));
-            if (!empty($filterKey) && is_array($data) && isset($data[0])) {
+            // If single item ID / key / slug requested, filter strictly to that item (null when missing)
+            $rawFilter = $query['id'] ?? ($query['key'] ?? ($query['slug'] ?? ''));
+            $filterKey = is_scalar($rawFilter) ? trim((string)$rawFilter) : '';
+            if ($filterKey !== '' && is_array($data)) {
+                $matched = null;
                 foreach ($data as $item) {
                     $itemId = $item['id'] ?? ($item['key_name'] ?? ($item['slug'] ?? ''));
                     if ((string)$itemId === $filterKey) {
-                        $data = $item;
+                        $matched = $item;
                         break;
                     }
                 }
+                $data = $matched;
             }
 
             Response::success($data, null, 200, ['isAdminPreview' => $isAdmin]);
@@ -155,7 +167,13 @@ class Crud {
             $params[":{$c}"] = $val;
         }
 
+        $startedTx = false;
         try {
+            if (!$db->inTransaction()) {
+                $db->beginTransaction();
+                $startedTx = true;
+            }
+
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
 
@@ -177,9 +195,16 @@ class Crud {
                 $created = ($config['afterCreate'])($db, $created, $payload);
             }
 
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+
             $msg = $config['messages']['created'] ?? 'Record created successfully.';
             Response::success($created, $msg, 201);
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
+            if ($startedTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
             error_log("Database error in Crud::create ({$table}): " . $e->getMessage());
             Response::error('Failed to save record to database.', 500);
         }
@@ -202,6 +227,7 @@ class Crud {
             Response::error($idMsg, 400);
         }
 
+        $startedTx = false;
         try {
             $checkStmt = $db->prepare("SELECT * FROM {$table} WHERE id = :id LIMIT 1");
             $checkStmt->execute([':id' => $id]);
@@ -212,7 +238,7 @@ class Crud {
                 Response::error($notFoundMsg, 404);
             }
 
-            // Invoke custom processor if defined
+            // Invoke custom processor if defined (before starting transaction so validation 400s exit cleanly)
             $record = isset($config['beforeUpdate'])
                 ? ($config['beforeUpdate'])($payload, $existing)
                 : $payload;
@@ -228,6 +254,11 @@ class Crud {
             foreach ($record as $col => $val) {
                 $setClauses[] = "{$col} = :{$col}";
                 $params[":{$col}"] = $val;
+            }
+
+            if (!$db->inTransaction()) {
+                $db->beginTransaction();
+                $startedTx = true;
             }
 
             $sql = "UPDATE {$table} SET " . implode(', ', $setClauses) . " WHERE id = :id";
@@ -251,9 +282,16 @@ class Crud {
                 $updated = ($config['afterUpdate'])($db, $updated, $payload, $existing);
             }
 
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+
             $msg = $config['messages']['updated'] ?? 'Record updated successfully.';
             Response::success($updated, $msg, 200);
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
+            if ($startedTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
             error_log("Database error in Crud::update ({$table}): " . $e->getMessage());
             Response::error('Failed to update record in database.', 500);
         }
@@ -271,12 +309,18 @@ class Crud {
             Response::error($idMsg, 400);
         }
 
+        $startedTx = false;
         try {
             $checkStmt = $db->prepare("SELECT id FROM {$table} WHERE id = :id LIMIT 1");
             $checkStmt->execute([':id' => $id]);
             if (!$checkStmt->fetch()) {
                 $notFoundMsg = $config['messages']['not_found'] ?? 'Record not found.';
                 Response::error($notFoundMsg, 404);
+            }
+
+            if (!$db->inTransaction()) {
+                $db->beginTransaction();
+                $startedTx = true;
             }
 
             if (!empty($config['beforeDelete']) && is_callable($config['beforeDelete'])) {
@@ -290,6 +334,10 @@ class Crud {
                 ($config['afterDelete'])($db, $id);
             }
 
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+
             $extra = [];
             if (!empty($config['delete_returns_id'])) {
                 $extra['deleted_id'] = $id;
@@ -297,7 +345,10 @@ class Crud {
 
             $msg = $config['messages']['deleted'] ?? 'Record deleted successfully.';
             Response::success(null, $msg, 200, $extra);
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
+            if ($startedTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
             error_log("Database error in Crud::delete ({$table}): " . $e->getMessage());
             Response::error('Failed to delete record from database.', 500);
         }

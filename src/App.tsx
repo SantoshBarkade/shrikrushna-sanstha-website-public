@@ -157,7 +157,7 @@ const AppContent: React.FC = () => {
 
       <Header />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
         <Suspense fallback={<RouteLoadingFallback lang={lang} />}>
           {renderView()}
         </Suspense>

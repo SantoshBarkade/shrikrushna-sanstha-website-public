@@ -2,6 +2,7 @@ import React from 'react';
 import { PageSectionItem } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface SectionCardProps {
   sec: PageSectionItem;
@@ -92,7 +93,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {sec.imageUrl && (
         <div className="flex items-center gap-3 pt-1">
           <img
-            src={sec.imageUrl}
+            src={resolveMediaUrl(sec.imageUrl)}
             alt={sec.imageAltMr || sec.imageAltEn || 'Section image'}
             className="w-12 h-12 object-cover rounded-lg border border-[#DED5C4]"
           />

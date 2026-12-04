@@ -97,8 +97,20 @@ return [
         $feat = isset($payload['featured']) ? ((bool)$payload['featured'] ? 1 : 0) : 0;
         $relReport = trim((string)($payload['related_report_id'] ?? ($payload['relatedReportId'] ?? '')));
         $tags = $payload['tags'] ?? null;
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? 0);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $photos = $payload['photos'] ?? ($payload['images'] ?? []);
+        if (is_array($photos)) {
+            foreach ($photos as $p) {
+                $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? ($p['imageUrl'] ?? ''))) : trim((string)$p);
+                if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                    Response::error('उपक्रमाच्या अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for additional photos.)', 400);
+                }
+            }
+        }
 
         if (empty($titleMr)) {
             Response::error('उपक्रमाचे नाव (मराठी) आवश्यक आहे. (Initiative title in Marathi is required.)', 400);
@@ -114,18 +126,13 @@ return [
         if (empty($locMr)) $locMr = 'नादरपूर, ता. कन्नड, जि. छत्रपती संभाजीनगर';
         if (empty($actDate)) $actDate = date('Y-m-d');
 
-        if (empty($imageUrl)) {
-            if (!empty($photos) && is_array($photos) && isset($photos[0])) {
-                $firstPhoto = is_array($photos[0]) ? ($photos[0]['image_url'] ?? '') : (string)$photos[0];
-                $imageUrl = trim($firstPhoto);
-            }
-        }
         if (!empty($imageUrl)) {
             if (!Validate::imageUrl($imageUrl)) {
                 Response::error('कव्हर फोटोसाठी वैध HTTPS इमेज URL किंवा सिस्टीम अपलोड पाथ आवश्यक आहे. (Valid HTTPS image URL <= 500 chars required.)', 400);
             }
+            $imageUrl = mb_substr($imageUrl, 0, 500, 'UTF-8');
         } else {
-            $imageUrl = '';
+            $imageUrl = null;
         }
 
         $newId = trim((string)($payload['id'] ?? ''));
@@ -151,7 +158,7 @@ return [
             'summary_en'        => $summaryEn,
             'description_mr'    => $descMr,
             'description_en'    => $descEn,
-            'image_url'         => $imageUrl ? mb_substr($imageUrl, 0, 500, 'UTF-8') : '',
+            'image_url'         => $imageUrl,
             'is_govt_scheme'    => $isGovt,
             'published'         => $pub,
             'featured'          => $feat,
@@ -190,11 +197,31 @@ return [
         $descEn   = array_key_exists('description_en', $payload) || array_key_exists('descriptionEn', $payload)
             ? Validate::optionalEnglishText($payload['description_en'] ?? ($payload['descriptionEn'] ?? null), 0, true)
             : $existing['description_en'];
-        $imageUrl = isset($payload['image_url']) ? trim((string)$payload['image_url']) : (isset($payload['imageUrl']) ? trim((string)$payload['imageUrl']) : $existing['image_url']);
+        $imageUrl = array_key_exists('image_url', $payload)
+            ? trim((string)($payload['image_url'] ?? ''))
+            : (array_key_exists('imageUrl', $payload)
+                ? trim((string)($payload['imageUrl'] ?? ''))
+                : ($existing['image_url'] ?? ''));
         $isGovt   = isset($payload['is_govt_scheme']) ? ((bool)$payload['is_govt_scheme'] ? 1 : 0) : (isset($payload['isGovernmentSchemeAwareness']) ? ((bool)$payload['isGovernmentSchemeAwareness'] ? 1 : 0) : (int)$existing['is_govt_scheme']);
         $pub      = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
         $feat     = isset($payload['featured']) ? ((bool)$payload['featured'] ? 1 : 0) : (int)$existing['featured'];
-        $dispOrd  = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? $existing['display_order']);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd  = (int)$dispOrdRaw;
+
+        if (isset($payload['photos']) || isset($payload['images'])) {
+            $photosCheck = $payload['photos'] ?? ($payload['images'] ?? []);
+            if (is_array($photosCheck)) {
+                foreach ($photosCheck as $p) {
+                    $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? ($p['imageUrl'] ?? ''))) : trim((string)$p);
+                    if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                        Response::error('उपक्रमाच्या अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for additional photos.)', 400);
+                    }
+                }
+            }
+        }
 
         $relReport = array_key_exists('related_report_id', $payload) ? trim((string)$payload['related_report_id']) : (array_key_exists('relatedReportId', $payload) ? trim((string)$payload['relatedReportId']) : $existing['related_report_id']);
         $tags      = array_key_exists('tags', $payload) ? $payload['tags'] : $existing['tags'];
@@ -213,8 +240,9 @@ return [
             if (!Validate::imageUrl($imageUrl)) {
                 Response::error('कव्हर फोटोसाठी वैध HTTPS इमेज URL आवश्यक आहे. (Valid HTTPS image URL required.)', 400);
             }
+            $imageUrl = mb_substr($imageUrl, 0, 500, 'UTF-8');
         } else {
-            $imageUrl = '';
+            $imageUrl = null;
         }
 
         $tagsStr = is_array($tags) ? implode(', ', array_map('trim', $tags)) : (!empty($tags) ? trim((string)$tags) : null);
@@ -234,7 +262,7 @@ return [
             'summary_en'        => $summaryEn,
             'description_mr'    => $descMr,
             'description_en'    => $descEn,
-            'image_url'         => $imageUrl ? mb_substr($imageUrl, 0, 500, 'UTF-8') : '',
+            'image_url'         => $imageUrl,
             'is_govt_scheme'    => $isGovt,
             'published'         => $pub,
             'featured'          => $feat,

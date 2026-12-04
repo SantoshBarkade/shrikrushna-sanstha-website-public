@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Globe, Loader2, CheckCircle2 } from 'lucide-react';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
 
 export interface PageMetaCardProps {
   lang: 'mr' | 'en';
@@ -8,6 +9,7 @@ export interface PageMetaCardProps {
   setIsPageMetaOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   pageTitleMr: string;
   setPageTitleMr: (v: string) => void;
+  pageTitleError?: string | null;
   pageTitleEn: string;
   setPageTitleEn: (v: string) => void;
   pageMetaDescMr: string;
@@ -24,6 +26,7 @@ export const PageMetaCard: React.FC<PageMetaCardProps> = ({
   setIsPageMetaOpen,
   pageTitleMr,
   setPageTitleMr,
+  pageTitleError,
   pageTitleEn,
   setPageTitleEn,
   pageMetaDescMr,
@@ -63,19 +66,23 @@ export const PageMetaCard: React.FC<PageMetaCardProps> = ({
       </button>
 
       {isPageMetaOpen && (
-        <form onSubmit={handleSavePageMeta} className="px-6 pb-6 pt-2 border-t border-[#F2ECE1] space-y-4">
+        <form noValidate onSubmit={handleSavePageMeta} className="px-6 pb-6 pt-2 border-t border-[#F2ECE1] space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">
-                {lang === 'mr' ? 'पृष्ठ शीर्षक (मराठी)' : 'Page Title (Marathi)'}
+                {lang === 'mr' ? 'पृष्ठ शीर्षक (मराठी) *' : 'Page Title (Marathi) *'}
               </label>
               <input
                 type="text"
                 value={pageTitleMr}
+                aria-invalid={Boolean(pageTitleError)}
                 onChange={(e) => setPageTitleMr(e.target.value)}
                 placeholder="उदा. संस्थेविषयी | श्रीकृष्ण संस्था"
-                className="w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+                className={`w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                  pageTitleError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                }`}
               />
+              <InlineFieldError message={pageTitleError} />
             </div>
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">

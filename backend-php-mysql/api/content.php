@@ -19,27 +19,6 @@ $db = (new Database())->getConnection();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $resource = strtolower(trim((string)($_GET['resource'] ?? 'all')));
 
-// Strict image/thumbnail URL validator (BUG-B04 static compliance)
-if (!function_exists('validateThumbnailUrlServer')) {
-    function validateThumbnailUrlServer(string $url): bool {
-        $trimmed = trim($url);
-        if (empty($trimmed) || mb_strlen($trimmed, 'UTF-8') > 500) return false;
-        if (strpos($trimmed, "\0") !== false || stripos($trimmed, '%00') !== false || strpos($trimmed, "\r") !== false || strpos($trimmed, "\n") !== false) return false;
-        if (stripos($trimmed, 'data:') === 0 || stripos($trimmed, 'javascript:') === 0 || stripos($trimmed, 'file:') === 0 || stripos($trimmed, 'vbscript:') === 0) return false;
-        if (strpos($trimmed, '\\') !== false || strpos($trimmed, '..') !== false || stripos($trimmed, '%2e%2e') !== false || stripos($trimmed, '%2f') !== false || stripos($trimmed, '%5c') !== false) return false;
-        $parsed = parse_url($trimmed);
-        if ($parsed === false) return false;
-        if (!empty($parsed['scheme'])) {
-            if (strtolower($parsed['scheme']) !== 'https' || empty($parsed['host'])) return false;
-            $ext = strtolower(pathinfo($parsed['path'] ?? '', PATHINFO_EXTENSION));
-            return !in_array($ext, ['php', 'phtml', 'phar', 'svg', 'html', 'htm', 'js', 'exe', 'sh', 'bat', 'cmd', 'pl', 'py'], true);
-        }
-        if (isset($parsed['query']) || isset($parsed['fragment'])) { return false; }
-        $path = $parsed['path'] ?? $trimmed;
-        return (bool)preg_match('/^(?:\/backend-php-mysql|\/uploads|backend-php-mysql|uploads)?\/?(?:uploads\/)?(announcements|events|gallery|initiatives|officials|pages|reports|schemes|government_schemes|videos)\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/i', $path);
-    }
-}
-
 // Unified content aggregator for resource=all
 if ($resource === 'all') {
     if ($method !== 'GET') {

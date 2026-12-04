@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Share2, Facebook, Youtube, Instagram, Loader2, CheckCircle2 } from 'lucide-react';
 import { useSanstha } from '../../context/SansthaContext';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap, validateExternalHttpsUrl } from '../../utils/adminValidation';
 
 interface SocialLinksSectionProps {
   lang: 'mr' | 'en';
@@ -18,6 +20,9 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [isSavingKey, setIsSavingKey] = useState<string | null>(null);
+  const [socialErrors, setSocialErrors] = useState<
+    FieldErrorMap<'social_facebook_url' | 'social_youtube_url' | 'social_instagram_url'>
+  >({});
 
   useEffect(() => {
     if (siteSettings) {
@@ -41,13 +46,31 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
   });
 
   const handleSaveLink = async (
-    key: string,
+    key: 'social_facebook_url' | 'social_youtube_url' | 'social_instagram_url',
     val: string,
     description: string
   ) => {
+    const cleanVal = val.trim();
+    const labelMap: Record<string, [string, string]> = {
+      social_facebook_url: ['Facebook लिंक', 'Facebook URL'],
+      social_youtube_url: ['YouTube लिंक', 'YouTube URL'],
+      social_instagram_url: ['Instagram लिंक', 'Instagram URL'],
+    };
+    const [labelMr, labelEn] = labelMap[key] || ['सोशल लिंक', 'Social URL'];
+    const err = validateExternalHttpsUrl(cleanVal, lang, {
+      required: false,
+      maxLength: 300,
+      labelMr,
+      labelEn,
+    });
+    if (err) {
+      setSocialErrors((prev) => ({ ...prev, [key]: err }));
+      showToast(err);
+      return;
+    }
+    setSocialErrors((prev) => ({ ...prev, [key]: undefined }));
     setIsSavingKey(key);
     try {
-      const cleanVal = val.trim();
       const res = await updateSiteSetting(key, {
         valueMr: cleanVal,
         valueEn: cleanVal,
@@ -97,14 +120,22 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>Facebook URL</span>
             </span>
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
               type="url"
               value={facebookUrl}
-              onChange={(e) => setFacebookUrl(e.target.value)}
+              aria-invalid={Boolean(socialErrors.social_facebook_url)}
+              onChange={(e) => {
+                setFacebookUrl(e.target.value);
+                if (socialErrors.social_facebook_url) {
+                  setSocialErrors((p) => ({ ...p, social_facebook_url: undefined }));
+                }
+              }}
               placeholder="https://facebook.com/shrikrushnasanstha"
               maxLength={300}
-              className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                socialErrors.social_facebook_url ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
             <button
               type="button"
@@ -116,7 +147,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
                   'Official Facebook page URL'
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60 shrink-0"
             >
               {isSavingKey === 'social_facebook_url' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B58A4A]" />
@@ -126,6 +157,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>{lang === 'mr' ? 'जतन करा' : 'Save'}</span>
             </button>
           </div>
+          <InlineFieldError message={socialErrors.social_facebook_url} />
         </div>
 
         {/* YouTube Link */}
@@ -136,14 +168,22 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>YouTube Channel URL</span>
             </span>
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
               type="url"
               value={youtubeUrl}
-              onChange={(e) => setYoutubeUrl(e.target.value)}
+              aria-invalid={Boolean(socialErrors.social_youtube_url)}
+              onChange={(e) => {
+                setYoutubeUrl(e.target.value);
+                if (socialErrors.social_youtube_url) {
+                  setSocialErrors((p) => ({ ...p, social_youtube_url: undefined }));
+                }
+              }}
               placeholder="https://youtube.com/@shrikrushnasanstha"
               maxLength={300}
-              className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                socialErrors.social_youtube_url ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
             <button
               type="button"
@@ -155,7 +195,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
                   'Official YouTube channel URL'
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60 shrink-0"
             >
               {isSavingKey === 'social_youtube_url' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B58A4A]" />
@@ -165,6 +205,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>{lang === 'mr' ? 'जतन करा' : 'Save'}</span>
             </button>
           </div>
+          <InlineFieldError message={socialErrors.social_youtube_url} />
         </div>
 
         {/* Instagram Link */}
@@ -175,14 +216,22 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>Instagram Profile URL</span>
             </span>
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
               type="url"
               value={instagramUrl}
-              onChange={(e) => setInstagramUrl(e.target.value)}
+              aria-invalid={Boolean(socialErrors.social_instagram_url)}
+              onChange={(e) => {
+                setInstagramUrl(e.target.value);
+                if (socialErrors.social_instagram_url) {
+                  setSocialErrors((p) => ({ ...p, social_instagram_url: undefined }));
+                }
+              }}
               placeholder="https://instagram.com/shrikrushnasanstha"
               maxLength={300}
-              className="flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`flex-1 px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                socialErrors.social_instagram_url ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
             <button
               type="button"
@@ -194,7 +243,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
                   'Official Instagram profile URL'
                 )
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-60 shrink-0"
             >
               {isSavingKey === 'social_instagram_url' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B58A4A]" />
@@ -204,6 +253,7 @@ export const SocialLinksSection: React.FC<SocialLinksSectionProps> = ({
               <span>{lang === 'mr' ? 'जतन करा' : 'Save'}</span>
             </button>
           </div>
+          <InlineFieldError message={socialErrors.social_instagram_url} />
         </div>
       </div>
     </div>

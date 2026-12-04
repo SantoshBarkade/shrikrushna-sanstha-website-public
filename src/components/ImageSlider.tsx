@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Images } from 'lucide-react';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 
 interface ImageSliderProps {
   images: string[];
@@ -16,7 +17,9 @@ export const ImageSlider: React.FC<ImageSliderProps> = ({
   showThumbnails = false,
   roundedClass = '',
 }) => {
-  const validImages = Array.from(new Set(images.filter((url) => Boolean(url && url.trim()))));
+  const validImages = Array.from(
+    new Set(images.map((url) => resolveMediaUrl(url)).filter(Boolean))
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
 
   if (validImages.length === 0) return null;

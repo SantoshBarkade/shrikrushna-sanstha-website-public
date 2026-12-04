@@ -4,6 +4,7 @@ import { EventsCoverField } from './EventsCoverField';
 import { EventsPhotosField } from './EventsPhotosField';
 import { EventsFormHandle } from './useEventsForm';
 import { AdminFormActions } from '../shared/AdminFormActions';
+import { InlineFieldError } from '../shared/InlineFieldError';
 
 interface EventsFormProps {
   form: EventsFormHandle;
@@ -12,12 +13,22 @@ interface EventsFormProps {
 }
 
 export const EventsForm: React.FC<EventsFormProps> = ({ form, lang, showToast }) => {
+  const clearErr = (key: keyof typeof form.eventFieldErrors) => {
+    if (form.eventFieldErrors[key]) {
+      form.setEventFieldErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
+  };
+
   return (
-    <form onSubmit={form.handleSaveEvent} className="space-y-4">
+    <form noValidate onSubmit={form.handleSaveEvent} className="space-y-4">
       <EventsBasicFields
         lang={lang}
+        fieldErrors={form.eventFieldErrors}
         eventTitle={form.eventTitle}
-        setEventTitle={form.setEventTitle}
+        setEventTitle={(v) => {
+          form.setEventTitle(v);
+          clearErr('title');
+        }}
         eventTitleEn={form.eventTitleEn}
         setEventTitleEn={form.setEventTitleEn}
         eventCategory={form.eventCategory}
@@ -25,9 +36,16 @@ export const EventsForm: React.FC<EventsFormProps> = ({ form, lang, showToast })
         eventStatus={form.eventStatus}
         setEventStatus={form.setEventStatus}
         eventStartDate={form.eventStartDate}
-        setEventStartDate={form.setEventStartDate}
+        setEventStartDate={(v) => {
+          form.setEventStartDate(v);
+          clearErr('startDate');
+          clearErr('endDate');
+        }}
         eventEndDate={form.eventEndDate}
-        setEventEndDate={form.setEventEndDate}
+        setEventEndDate={(v) => {
+          form.setEventEndDate(v);
+          clearErr('endDate');
+        }}
         eventTime={form.eventTime}
         setEventTime={form.setEventTime}
         eventDateTextMr={form.eventDateTextMr}
@@ -35,11 +53,17 @@ export const EventsForm: React.FC<EventsFormProps> = ({ form, lang, showToast })
         eventDateTextEn={form.eventDateTextEn}
         setEventDateTextEn={form.setEventDateTextEn}
         eventVenue={form.eventVenue}
-        setEventVenue={form.setEventVenue}
+        setEventVenue={(v) => {
+          form.setEventVenue(v);
+          clearErr('venue');
+        }}
         eventVenueEn={form.eventVenueEn}
         setEventVenueEn={form.setEventVenueEn}
         eventSummary={form.eventSummary}
-        setEventSummary={form.setEventSummary}
+        setEventSummary={(v) => {
+          form.setEventSummary(v);
+          clearErr('summary');
+        }}
         eventSummaryEn={form.eventSummaryEn}
         setEventSummaryEn={form.setEventSummaryEn}
         eventDescription={form.eventDescription}
@@ -52,21 +76,31 @@ export const EventsForm: React.FC<EventsFormProps> = ({ form, lang, showToast })
       <EventsCoverField
         lang={lang}
         eventCoverUrl={form.eventCoverUrl}
-        setEventCoverUrl={form.setEventCoverUrl}
+        setEventCoverUrl={(v) => {
+          form.setEventCoverUrl(v);
+          clearErr('coverUrl');
+        }}
         isUploadingEventCover={form.isUploadingEventCover}
         setIsUploadingEventCover={form.setIsUploadingEventCover}
         eventCoverUploadProgress={form.eventCoverUploadProgress}
         setEventCoverUploadProgress={form.setEventCoverUploadProgress}
-        eventCoverUploadError={form.eventCoverUploadError}
-        setEventCoverUploadError={form.setEventCoverUploadError}
+        eventCoverUploadError={form.eventCoverUploadError || form.eventFieldErrors.coverUrl || null}
+        setEventCoverUploadError={(err) => {
+          form.setEventCoverUploadError(err);
+          clearErr('coverUrl');
+        }}
         showToast={showToast}
       />
 
       {/* Additional Event Photos Field */}
       <EventsPhotosField
         lang={lang}
+        fieldError={form.eventFieldErrors.extraUrls}
         eventExtraImages={form.eventExtraImages}
-        setEventExtraImages={form.setEventExtraImages}
+        setEventExtraImages={(updater) => {
+          form.setEventExtraImages(updater);
+          clearErr('extraUrls');
+        }}
         eventExtraUrlInput={form.eventExtraUrlInput}
         setEventExtraUrlInput={form.setEventExtraUrlInput}
         isUploadingEventPhoto={form.isUploadingEventPhoto}
@@ -96,16 +130,26 @@ export const EventsForm: React.FC<EventsFormProps> = ({ form, lang, showToast })
 
 
 
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-[#244A3A]">
-              {lang === 'mr' ? 'क्रम:' : 'Order:'}
-            </label>
-            <input
-              type="number"
-              value={form.eventDisplayOrder}
-              onChange={(e) => form.setEventDisplayOrder(Number(e.target.value) || 0)}
-              className="w-16 px-2 py-1 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-lg text-center"
-            />
+          <div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-bold text-[#244A3A]">
+                {lang === 'mr' ? 'क्रम:' : 'Order:'}
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={form.eventDisplayOrder}
+                aria-invalid={Boolean(form.eventFieldErrors.displayOrder)}
+                onChange={(e) => {
+                  form.setEventDisplayOrder(Number(e.target.value) || 0);
+                  clearErr('displayOrder');
+                }}
+                className={`w-16 px-2 py-1 text-xs bg-[#FAF8F3] border rounded-lg text-center ${
+                  form.eventFieldErrors.displayOrder ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                }`}
+              />
+            </div>
+            <InlineFieldError message={form.eventFieldErrors.displayOrder} />
           </div>
         </div>
 

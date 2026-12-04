@@ -19,7 +19,7 @@ class UploadHelper {
     public const MAX_UPLOAD_FILES_PER_REQUEST = 20;
     public const MAX_IMAGE_MEGAPIXELS = 40; // 40 Megapixels
 
-    public const ALLOWED_IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'jfif'];
+    public const ALLOWED_IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'jfif', 'gif'];
     public const ALLOWED_PDF_EXTS = ['pdf'];
 
     public const FOLDERS_CONFIG = [
@@ -31,6 +31,8 @@ class UploadHelper {
         'reports'       => ['prefix' => 'rep_', 'sub' => 'reports'],
         'pages'         => ['prefix' => 'pag_', 'sub' => 'pages'],
         'schemes'       => ['prefix' => 'sch_', 'sub' => 'schemes'],
+        'videos'        => ['prefix' => 'vid_', 'sub' => 'videos'],
+        'general'       => ['prefix' => 'med_', 'sub' => 'pages'],
     ];
 
     public static function parseIniBytes(string $val): int {
@@ -102,13 +104,23 @@ class UploadHelper {
             ];
         }
 
-        $isPdfTarget = in_array($targetSubdir, ['reports', 'schemes'], true) || in_array($filePrefix, ['rep_', 'sch_'], true);
+        if (in_array($rawExt, ['svg', 'svgz'], true)) {
+            return [
+                'success'       => false,
+                'status'        => 415,
+                'code'          => 'UNSUPPORTED_SVG',
+                'error'         => 'SVG फाइल सुरक्षिततेच्या कारणास्तव अपलोड करता येत नाही. कृपया JPG, PNG, WebP किंवा GIF फोटो निवडा. (SVG images are not supported for security reasons. Choose a JPG, PNG, WebP, or GIF image.)',
+                'original_name' => $origName,
+            ];
+        }
+
+        $isPdfTarget = in_array($targetSubdir, ['reports', 'schemes'], true) || in_array($filePrefix, ['rep_', 'sch_', 'med_'], true);
         $allowedExts = $isPdfTarget ? array_merge(self::ALLOWED_IMAGE_EXTS, self::ALLOWED_PDF_EXTS) : self::ALLOWED_IMAGE_EXTS;
 
         if (!in_array($rawExt, $allowedExts, true)) {
             $allowedMsg = $isPdfTarget
-                ? 'ही फाईल समर्थित नाही. PDF, JPG, PNG किंवा WebP निवडा. (This file is not supported. Please choose PDF, JPG, PNG or WebP.)'
-                : 'ही फाईल समर्थित नाही. JPG, PNG किंवा WebP फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.) (This file is not supported. Please choose a JPG, PNG or WebP photo. iPhone: set Camera formats to \'Most Compatible\'.)';
+                ? 'ही फाईल समर्थित नाही. PDF, JPG, PNG, WebP किंवा GIF निवडा. (This file is not supported. Please choose PDF, JPG, PNG, WebP, or GIF.)'
+                : 'ही फाईल समर्थित नाही. JPG, PNG, WebP किंवा GIF फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.) (This file is not supported. Please choose JPG, PNG, WebP, or GIF. iPhone: set Camera formats to \'Most Compatible\'.)';
             return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_FORMAT', 'error' => $allowedMsg, 'original_name' => $origName];
         }
 
@@ -145,9 +157,12 @@ class UploadHelper {
             ];
         }
 
+        if (!$isPdf && preg_match('/<svg\b/i', $fileContentSample)) {
+            return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_SVG', 'error' => 'SVG फाइल सुरक्षिततेच्या कारणास्तव अपलोड करता येत नाही. कृपया JPG, PNG, WebP किंवा GIF फोटो निवडा. (SVG images are not supported for security reasons. Choose JPG, PNG, WebP, or GIF.)', 'original_name' => $origName];
+        }
+
         if (preg_match('/<\?(?:php|=)/i', $fileContentSample) ||
-            preg_match('/<script\b/i', $fileContentSample) ||
-            (!$isPdf && preg_match('/<svg\b/i', $fileContentSample))) {
+            preg_match('/<script\b/i', $fileContentSample)) {
             return ['success' => false, 'status' => 400, 'code' => 'UNSAFE_CONTENT', 'error' => 'अवैध किंवा असुरक्षित फाइल सामग्री आढळली.', 'original_name' => $origName];
         }
 
@@ -169,6 +184,7 @@ class UploadHelper {
             if (!@move_uploaded_file($tmpPath, $destinationPath)) {
                 return ['success' => false, 'status' => 500, 'code' => 'STORAGE_ERROR', 'error' => 'PDF फाइल साठवण्यात त्रुटी.', 'original_name' => $origName];
             }
+            @chmod($destinationPath, 0644);
 
             return [
                 'success'       => true,
@@ -186,15 +202,16 @@ class UploadHelper {
         $isJpeg = (strncmp($headerBytes, "\xFF\xD8\xFF", 3) === 0);
         $isPng  = (strncmp($headerBytes, "\x89PNG\r\n\x1a\n", 8) === 0);
         $isWebp = (strlen($headerBytes) >= 12 && strncmp($headerBytes, 'RIFF', 4) === 0 && substr($headerBytes, 8, 4) === 'WEBP');
-        if (!$isJpeg && !$isPng && !$isWebp) {
-            return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_IMAGE', 'error' => 'ही फाईल समर्थित नाही. JPG, PNG किंवा WebP फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.) (This file is not supported. Please choose a JPG, PNG or WebP photo. iPhone: set Camera formats to \'Most Compatible\'.)', 'original_name' => $origName];
+        $isGif  = (strncmp($headerBytes, 'GIF87a', 6) === 0 || strncmp($headerBytes, 'GIF89a', 6) === 0);
+        if (!$isJpeg && !$isPng && !$isWebp && !$isGif) {
+            return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_IMAGE', 'error' => 'ही फाईल समर्थित नाही. JPG, PNG, WebP किंवा GIF फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.) (This file is not supported. Please choose JPG, PNG, WebP, or GIF. iPhone: set Camera formats to \'Most Compatible\'.)', 'original_name' => $origName];
         }
 
         if (extension_loaded('fileinfo')) {
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $detectedMime = (string)$finfo->file($tmpPath);
-            if (!in_array($detectedMime, ['image/jpeg', 'image/pjpeg', 'image/png', 'image/webp'], true)) {
-                return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_IMAGE', 'error' => 'ही फाईल समर्थित नाही. JPG, PNG किंवा WebP फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.)', 'original_name' => $origName];
+            if (!in_array($detectedMime, ['image/jpeg', 'image/pjpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+                return ['success' => false, 'status' => 415, 'code' => 'UNSUPPORTED_IMAGE', 'error' => 'ही फाईल समर्थित नाही. JPG, PNG, WebP किंवा GIF फोटो निवडा. (iPhone: कॅमेरा सेटिंग्जमध्ये \'Most Compatible\' निवडा.)', 'original_name' => $origName];
             }
         }
 
@@ -215,6 +232,8 @@ class UploadHelper {
             $cleanExt = 'png';
         } elseif ($imageType === IMAGETYPE_WEBP && $isWebp) {
             $cleanExt = 'webp';
+        } elseif ($imageType === IMAGETYPE_GIF && $isGif) {
+            $cleanExt = 'gif';
         } elseif ($imageType === IMAGETYPE_JPEG && $isJpeg) {
             $cleanExt = 'jpg';
         } else {
@@ -226,6 +245,13 @@ class UploadHelper {
         if (!@move_uploaded_file($tmpPath, $destinationPath)) {
             return ['success' => false, 'status' => 500, 'error' => 'इमेज फाइल साठवण्यात त्रुटी.', 'original_name' => $origName];
         }
+        @chmod($destinationPath, 0644);
+
+        $resolvedMime = $cleanExt === 'png'
+            ? 'image/png'
+            : ($cleanExt === 'webp'
+                ? 'image/webp'
+                : ($cleanExt === 'gif' ? 'image/gif' : 'image/jpeg'));
 
         return [
             'success'       => true,
@@ -235,7 +261,7 @@ class UploadHelper {
             'size'          => $file['size'],
             'width'         => $width,
             'height'        => $height,
-            'mime'          => $cleanExt === 'png' ? 'image/png' : ($cleanExt === 'webp' ? 'image/webp' : 'image/jpeg'),
+            'mime'          => $resolvedMime,
             'original_name' => $origName,
         ];
     }

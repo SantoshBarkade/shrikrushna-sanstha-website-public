@@ -23,6 +23,7 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
 
         // 2. Client IP resolution & rate limiting
         $clientIp = getClientIpAddress();
+        $clientIp = mb_substr($clientIp, 0, 45, 'UTF-8');
         try {
             $rateStmt = $db->prepare("SELECT COUNT(*) FROM volunteers WHERE ip_address = :ip AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
             $rateStmt->execute([':ip' => $clientIp]);
@@ -31,27 +32,28 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
             }
         } catch (PDOException $e) {
             error_log("Volunteer rate limit check error: " . $e->getMessage());
+            Response::error('सेवा तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. (Service temporarily unavailable. Please try again later.)', 503);
         }
 
-        // 3. Field extraction & sanitization
-        $fullName     = substr(trim(strip_tags((string)($payload['fullName'] ?? ($payload['full_name'] ?? '')))), 0, 150);
-        $phone        = substr(trim(strip_tags((string)($payload['phone'] ?? ''))), 0, 30);
-        $email        = substr(trim(strip_tags((string)($payload['email'] ?? ''))), 0, 150);
-        $cityVillage  = substr(trim(strip_tags((string)($payload['village'] ?? ($payload['city_village'] ?? '')))), 0, 100);
-        $taluka       = substr(trim(strip_tags((string)($payload['taluka'] ?? 'कन्नड'))), 0, 100);
-        $district     = substr(trim(strip_tags((string)($payload['district'] ?? 'छत्रपती संभाजीनगर'))), 0, 100);
-        $ageBracket   = substr(trim(strip_tags((string)($payload['ageBracket'] ?? ($payload['age_bracket'] ?? '')))), 0, 30);
-        $gender       = substr(trim(strip_tags((string)($payload['gender'] ?? ''))), 0, 30);
-        $availability = substr(trim(strip_tags((string)($payload['availability'] ?? ''))), 0, 50);
-        $occupation   = substr(trim(strip_tags((string)($payload['occupation'] ?? ''))), 0, 100);
-        $message      = substr(trim(strip_tags((string)($payload['message'] ?? ($payload['motivation'] ?? '')))), 0, 5000);
+        // 3. Field extraction & sanitization (UTF-8 safe truncation)
+        $fullName     = mb_substr(trim(strip_tags((string)($payload['fullName'] ?? ($payload['full_name'] ?? '')))), 0, 150, 'UTF-8');
+        $phone        = mb_substr(trim(strip_tags((string)($payload['phone'] ?? ''))), 0, 30, 'UTF-8');
+        $email        = mb_substr(trim(strip_tags((string)($payload['email'] ?? ''))), 0, 150, 'UTF-8');
+        $cityVillage  = mb_substr(trim(strip_tags((string)($payload['village'] ?? ($payload['city_village'] ?? '')))), 0, 100, 'UTF-8');
+        $taluka       = mb_substr(trim(strip_tags((string)($payload['taluka'] ?? 'कन्नड'))), 0, 100, 'UTF-8');
+        $district     = mb_substr(trim(strip_tags((string)($payload['district'] ?? 'छत्रपती संभाजीनगर'))), 0, 100, 'UTF-8');
+        $ageBracket   = mb_substr(trim(strip_tags((string)($payload['ageBracket'] ?? ($payload['age_bracket'] ?? '')))), 0, 30, 'UTF-8');
+        $gender       = mb_substr(trim(strip_tags((string)($payload['gender'] ?? ''))), 0, 30, 'UTF-8');
+        $availability = mb_substr(trim(strip_tags((string)($payload['availability'] ?? ''))), 0, 50, 'UTF-8');
+        $occupation   = mb_substr(trim(strip_tags((string)($payload['occupation'] ?? ''))), 0, 100, 'UTF-8');
+        $message      = mb_substr(trim(strip_tags((string)($payload['message'] ?? ($payload['motivation'] ?? '')))), 0, 5000, 'UTF-8');
 
         $rawInterests = $payload['areasOfInterest'] ?? ($payload['areas_of_interest'] ?? []);
         if (is_array($rawInterests)) {
-            $sanitizedInterests = array_filter(array_map(fn($item) => substr(trim(strip_tags((string)$item)), 0, 100), $rawInterests));
-            $areasOfInterest = implode(', ', $sanitizedInterests);
+            $sanitizedInterests = array_filter(array_map(fn($item) => mb_substr(trim(strip_tags((string)$item)), 0, 100, 'UTF-8'), $rawInterests));
+            $areasOfInterest = mb_substr(implode(', ', $sanitizedInterests), 0, 1000, 'UTF-8');
         } else {
-            $areasOfInterest = substr(trim(strip_tags((string)$rawInterests)), 0, 1000);
+            $areasOfInterest = mb_substr(trim(strip_tags((string)$rawInterests)), 0, 1000, 'UTF-8');
         }
 
         // 4. Structured Validation

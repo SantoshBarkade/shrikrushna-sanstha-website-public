@@ -43,9 +43,16 @@ return [
         $pDate   = trim((string)($payload['publish_date'] ?? ($payload['date'] ?? date('Y-m-d'))));
         $relAct  = trim((string)($payload['related_activity_title'] ?? ($payload['relatedActivityTitle'] ?? '')));
         $durSec  = isset($payload['duration_seconds']) ? (int)$payload['duration_seconds'] : (isset($payload['durationSeconds']) ? (int)$payload['durationSeconds'] : 180);
+        if ($durSec < 0) {
+            Response::error('व्हिडिओ कालावधी ० किंवा त्यापेक्षा मोठा असावा. (Video duration cannot be negative.)', 400);
+        }
         $durFmt  = trim((string)($payload['duration_formatted'] ?? ($payload['durationFormatted'] ?? '०३:००')));
         $durFmtEn= Validate::optionalEnglishText($payload['duration_formatted_en'] ?? ($payload['durationFormattedEn'] ?? null), 32, true);
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? 0);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub     = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : 1;
         $feat    = isset($payload['featured']) ? ((bool)$payload['featured'] ? 1 : 0) : 0;
 
@@ -64,8 +71,13 @@ return [
             Response::error($vCheck['error'], 400);
         }
 
-        if (empty($tUrl) || !Validate::thumbnailUrl($tUrl)) {
-            Response::error('वैध HTTPS कव्हर फोटो लिंक आवश्यक आहे. (Valid HTTPS cover image URL <= 500 chars is required.)', 400);
+        if (!empty($tUrl)) {
+            if (!Validate::thumbnailUrl($tUrl)) {
+                Response::error('वैध HTTPS कव्हर फोटो लिंक आवश्यक आहे. (Valid HTTPS cover image URL <= 500 chars is required.)', 400);
+            }
+            $tUrl = mb_substr($tUrl, 0, 500, 'UTF-8');
+        } else {
+            $tUrl = null;
         }
 
         $newId = trim((string)($payload['id'] ?? ''));
@@ -83,7 +95,7 @@ return [
             'duration_seconds'       => $durSec,
             'duration_formatted'     => mb_substr($durFmt, 0, 32, 'UTF-8'),
             'duration_formatted_en'  => mb_substr($durFmtEn, 0, 32, 'UTF-8'),
-            'thumbnail_url'          => mb_substr($tUrl, 0, 500, 'UTF-8'),
+            'thumbnail_url'          => $tUrl,
             'video_url'              => mb_substr($vUrl, 0, 500, 'UTF-8'),
             'publish_date'           => mb_substr($pDate, 0, 50, 'UTF-8'),
             'related_activity_title' => !empty($relAct) ? mb_substr($relAct, 0, 255, 'UTF-8') : null,
@@ -103,15 +115,26 @@ return [
             : $existing['description_en'];
         $cat     = isset($payload['category']) ? trim((string)$payload['category']) : $existing['category'];
         $vUrl    = isset($payload['video_url']) ? trim((string)$payload['video_url']) : (isset($payload['videoUrl']) ? trim((string)$payload['videoUrl']) : $existing['video_url']);
-        $tUrl    = isset($payload['thumbnail_url']) ? trim((string)$payload['thumbnail_url']) : (isset($payload['thumbnailUrl']) ? trim((string)$payload['thumbnailUrl']) : $existing['thumbnail_url']);
+        $tUrl    = array_key_exists('thumbnail_url', $payload)
+            ? trim((string)($payload['thumbnail_url'] ?? ''))
+            : (array_key_exists('thumbnailUrl', $payload)
+                ? trim((string)($payload['thumbnailUrl'] ?? ''))
+                : ($existing['thumbnail_url'] ?? ''));
         $pDate   = isset($payload['publish_date']) ? trim((string)$payload['publish_date']) : (isset($payload['date']) ? trim((string)$payload['date']) : $existing['publish_date']);
         $relAct  = array_key_exists('related_activity_title', $payload) ? trim((string)$payload['related_activity_title']) : (array_key_exists('relatedActivityTitle', $payload) ? trim((string)$payload['relatedActivityTitle']) : $existing['related_activity_title']);
         $durSec  = isset($payload['duration_seconds']) ? (int)$payload['duration_seconds'] : (isset($payload['durationSeconds']) ? (int)$payload['durationSeconds'] : (int)$existing['duration_seconds']);
+        if ($durSec < 0) {
+            Response::error('व्हिडिओ कालावधी ० किंवा त्यापेक्षा मोठा असावा. (Video duration cannot be negative.)', 400);
+        }
         $durFmt  = isset($payload['duration_formatted']) ? trim((string)$payload['duration_formatted']) : (isset($payload['durationFormatted']) ? trim((string)$payload['durationFormatted']) : $existing['duration_formatted']);
         $durFmtEn= array_key_exists('duration_formatted_en', $payload) || array_key_exists('durationFormattedEn', $payload)
             ? Validate::optionalEnglishText($payload['duration_formatted_en'] ?? ($payload['durationFormattedEn'] ?? null), 32, true)
             : $existing['duration_formatted_en'];
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? $existing['display_order']);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub     = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
         $feat    = isset($payload['featured']) ? ((bool)$payload['featured'] ? 1 : 0) : (int)$existing['featured'];
 
@@ -130,8 +153,13 @@ return [
             Response::error($vCheck['error'], 400);
         }
 
-        if (!empty($tUrl) && !Validate::thumbnailUrl($tUrl)) {
-            Response::error('वैध HTTPS कव्हर फोटो लिंक आवश्यक आहे. (Valid HTTPS cover image URL <= 500 chars is required.)', 400);
+        if (!empty($tUrl)) {
+            if (!Validate::thumbnailUrl($tUrl)) {
+                Response::error('वैध HTTPS कव्हर फोटो लिंक आवश्यक आहे. (Valid HTTPS cover image URL <= 500 chars is required.)', 400);
+            }
+            $tUrl = mb_substr($tUrl, 0, 500, 'UTF-8');
+        } else {
+            $tUrl = null;
         }
 
         return [
@@ -143,7 +171,7 @@ return [
             'duration_seconds'       => $durSec,
             'duration_formatted'     => mb_substr($durFmt, 0, 32, 'UTF-8'),
             'duration_formatted_en'  => mb_substr($durFmtEn, 0, 32, 'UTF-8'),
-            'thumbnail_url'          => mb_substr($tUrl, 0, 500, 'UTF-8'),
+            'thumbnail_url'          => $tUrl,
             'video_url'              => mb_substr($vUrl, 0, 500, 'UTF-8'),
             'publish_date'           => mb_substr($pDate, 0, 50, 'UTF-8'),
             'related_activity_title' => !empty($relAct) ? mb_substr($relAct, 0, 255, 'UTF-8') : null,

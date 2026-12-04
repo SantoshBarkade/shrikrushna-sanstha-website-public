@@ -59,8 +59,11 @@ export const MultiFileUploadQueue: React.FC<MultiFileUploadQueueProps> = ({
           {failedCount > 0 && (
             <button
               type="button"
+              disabled={isUploading}
               onClick={onRetryAllFailed}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg cursor-pointer transition-colors"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg transition-colors ${
+                isUploading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-amber-100 cursor-pointer'
+              }`}
             >
               <RotateCw className="w-3 h-3" />
               <span>{lang === 'mr' ? 'सर्व अयशस्वी पुन्हा करा' : 'Retry all failed'}</span>
@@ -148,8 +151,11 @@ export const MultiFileUploadQueue: React.FC<MultiFileUploadQueueProps> = ({
                   </span>
                   <button
                     type="button"
+                    disabled={isUploading}
                     onClick={() => onRetryItem(item.id)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded cursor-pointer transition-colors"
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 rounded transition-colors ${
+                      isUploading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-amber-200 cursor-pointer'
+                    }`}
                   >
                     <RotateCw className="w-3 h-3" />
                     <span>{lang === 'mr' ? 'पुन्हा प्रयत्न करा' : 'Retry'}</span>

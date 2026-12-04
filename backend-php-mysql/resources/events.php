@@ -121,7 +121,32 @@ return [
         if (empty($descMr)) $descMr = $summaryMr;
         if (empty($venueMr)) $venueMr = 'नादरपूर, ता. कन्नड';
 
-        $validatedEndDate = (!empty($endDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) ? $endDate : null;
+        $dispOrdCheck = $payload['display_order'] ?? ($payload['displayOrder'] ?? 0);
+        if (Validate::nonNegativeInt($dispOrdCheck) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        if (!empty($startDate) && !Validate::dateYmd($startDate)) {
+            Response::error('सुरू तारीख YYYY-MM-DD स्वरूपात वैध असणे आवश्यक आहे. (Start date must be a valid YYYY-MM-DD date.)', 400);
+        }
+        $validatedEndDate = null;
+        if (!empty($endDate)) {
+            if (!Validate::dateYmd($endDate)) {
+                Response::error('समाप्ती तारीख YYYY-MM-DD स्वरूपात वैध असणे आवश्यक आहे. (End date must be a valid YYYY-MM-DD date.)', 400);
+            }
+            if (!empty($startDate) && $endDate < $startDate) {
+                Response::error('समाप्तीची तारीख सुरुवातीच्या तारखेपेक्षा आधीची असू शकत नाही. (End date cannot be earlier than start date.)', 400);
+            }
+            $validatedEndDate = $endDate;
+        }
+        $photosCheck = $payload['photos'] ?? ($payload['images'] ?? []);
+        if (is_array($photosCheck)) {
+            foreach ($photosCheck as $p) {
+                $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? ($p['imageUrl'] ?? ''))) : trim((string)$p);
+                if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                    Response::error('कार्यक्रमाच्या अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for event photos.)', 400);
+                }
+            }
+        }
 
         if (!empty($coverUrl)) {
             if (!Validate::imageUrl($coverUrl)) {
@@ -212,10 +237,36 @@ return [
         if (empty($summaryMr)) {
             Response::error('कार्यक्रमाचा सारांश आवश्यक आहे. (Summary is required.)', 400);
         }
-        if (!empty($startDate) && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
-            Response::error('अवैध तारीख स्वरूप. (Invalid date format.)', 400);
+        if (isset($payload['display_order']) || isset($payload['displayOrder'])) {
+            $dispCheck = $payload['display_order'] ?? $payload['displayOrder'];
+            if (Validate::nonNegativeInt($dispCheck) === null) {
+                Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
         }
-        $validatedEndDate = (!empty($endDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) ? $endDate : null;
+        if (!empty($startDate) && !Validate::dateYmd($startDate)) {
+            Response::error('सुरू तारीख YYYY-MM-DD स्वरूपात वैध असणे आवश्यक आहे. (Invalid start date.)', 400);
+        }
+        $validatedEndDate = null;
+        if (!empty($endDate)) {
+            if (!Validate::dateYmd($endDate)) {
+                Response::error('समाप्ती तारीख YYYY-MM-DD स्वरूपात वैध असणे आवश्यक आहे. (Invalid end date.)', 400);
+            }
+            if (!empty($startDate) && $endDate < $startDate) {
+                Response::error('समाप्तीची तारीख सुरुवातीच्या तारखेपेक्षा आधीची असू शकत नाही. (End date cannot be earlier than start date.)', 400);
+            }
+            $validatedEndDate = $endDate;
+        }
+        if (isset($payload['photos']) || isset($payload['images'])) {
+            $photosCheck = $payload['photos'] ?? ($payload['images'] ?? []);
+            if (is_array($photosCheck)) {
+                foreach ($photosCheck as $p) {
+                    $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? ($p['imageUrl'] ?? ''))) : trim((string)$p);
+                    if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                        Response::error('कार्यक्रमाच्या अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for event photos.)', 400);
+                    }
+                }
+            }
+        }
 
         if (!empty($coverUrl)) {
             if (!Validate::imageUrl($coverUrl)) {

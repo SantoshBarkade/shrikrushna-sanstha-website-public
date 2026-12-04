@@ -6,10 +6,11 @@ import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { MAX_IMAGE_SIZE_BYTES, getImageSizeErrorMessage } from '../shared/constants';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface AboutBuildingImageCardProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ lang, showToast }) => {
@@ -42,7 +43,7 @@ export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ 
     if (!file) return;
 
     if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      showToast(getImageSizeErrorMessage(lang));
+      showToast(getImageSizeErrorMessage(lang), 'error');
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -57,7 +58,7 @@ export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ 
           : 'Building photo uploaded! Click "Save Changes" below to apply.'
       );
     } catch (err: unknown) {
-      showToast(formatUploadErrorMessage(err, lang));
+      showToast(formatUploadErrorMessage(err, lang), 'error');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -67,14 +68,14 @@ export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const targetUrl = imageUrl.trim() || '/sanstha-building.jpg';
+      const targetUrl = imageUrl.trim();
       const res = await updateSiteSetting('about_building_image', {
         valueMr: targetUrl,
         valueEn: targetUrl,
         description: 'About Us page institutional building image',
       });
       if (!res.success) {
-        showToast(res.error || (lang === 'mr' ? 'जतन करताना त्रुटी आली.' : 'Failed to save image.'));
+        showToast(res.error || (lang === 'mr' ? 'जतन करताना त्रुटी आली.' : 'Failed to save image.'), 'error');
         return;
       }
       showToast(
@@ -84,7 +85,7 @@ export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ 
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
-      showToast(msg || (lang === 'mr' ? 'जतन करताना त्रुटी आली.' : 'Failed to save image.'));
+      showToast(msg || (lang === 'mr' ? 'जतन करताना त्रुटी आली.' : 'Failed to save image.'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -165,7 +166,7 @@ export const AboutBuildingImageCard: React.FC<AboutBuildingImageCardProps> = ({ 
             <div className="md:col-span-5">
               <div className="relative rounded-2xl overflow-hidden border-2 border-[#D8CEBE] shadow-md bg-slate-900 aspect-[16/10] w-full max-w-[360px] mx-auto md:mx-0 group">
                 <img
-                  src={imageUrl}
+                  src={resolveMediaUrl(imageUrl)}
                   alt={lang === 'mr' ? 'संस्थेच्या इमारतीचे पूर्वावलोकन' : 'Sanstha Building Preview'}
                   className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                   onError={(e) => {

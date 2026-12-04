@@ -8,6 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const CONTENT_PHP_PATH = path.resolve(__dirname, '../../backend-php-mysql/api/content.php');
+const VALIDATE_PHP_PATH = path.resolve(__dirname, '../../backend-php-mysql/src/Validate.php');
 const DATABASE_PHP_PATH = path.resolve(__dirname, '../../backend-php-mysql/config/database.php');
 const SCHEMA_SQL_PATH = path.resolve(__dirname, '../../backend-php-mysql/database/schema.sql');
 const CONTACT_PHP_PATH = path.resolve(__dirname, '../../backend-php-mysql/resources/contact.php');
@@ -56,69 +57,110 @@ test('BUG-B03: Contact info fallback row insert explicitly specifies address_mr 
 });
 
 // ============================================================================
-// BUG-B04: Hardened Thumbnail & Image URL Validation
+// BUG-B04: Hardened Thumbnail & Image URL Validation (Canonical Validate.php)
 // ============================================================================
-test('BUG-B04 (Static): validateThumbnailUrlServer enforces path traversal, null byte, and SVG protections', () => {
-  const content = fs.readFileSync(CONTENT_PHP_PATH, 'utf8');
+test('BUG-B04 (Static): canonical Validate::imageUrl/thumbnailUrl enforces protections without duplicate content.php helper', () => {
+  const routerContent = fs.readFileSync(CONTENT_PHP_PATH, 'utf8');
+  const validateContent = fs.readFileSync(VALIDATE_PHP_PATH, 'utf8');
 
-  // Verify function definition
+  // Verify content.php loads canonical Validate.php and no longer declares duplicate validateThumbnailUrlServer
   assert.match(
-    content,
-    /function validateThumbnailUrlServer\(string \$url\): bool/,
-    'validateThumbnailUrlServer function must exist'
+    routerContent,
+    /require_once\s+__DIR__\s*\.\s*['"]\/\.\.\/src\/Validate\.php['"]/,
+    'content.php must require canonical src/Validate.php'
+  );
+  assert.doesNotMatch(
+    routerContent,
+    /function\s+validateThumbnailUrlServer\b/,
+    'content.php must not declare duplicate validateThumbnailUrlServer()'
   );
 
-  // Verify it blocks unsafe schemes (data:, javascript:, file:, vbscript:)
+  // Verify canonical Validate::imageUrl & Validate::thumbnailUrl definitions
   assert.match(
-    content,
-    /stripos\(\$trimmed,\s*'data:'\)\s*===\s*0\s*\|\|\s*stripos\(\$trimmed,\s*'javascript:'\)\s*===\s*0\s*\|\|\s*stripos\(\$trimmed,\s*'file:'\)\s*===\s*0/,
-    'validateThumbnailUrlServer must block data:, javascript:, and file: protocols'
+    validateContent,
+    /public\s+static\s+function\s+imageUrl\(string\s+\$url\):\s*bool/,
+    'Validate::imageUrl must exist in src/Validate.php'
+  );
+  assert.match(
+    validateContent,
+    /public\s+static\s+function\s+thumbnailUrl\(string\s+\$url\):\s*bool\s*\{\s*return\s+self::imageUrl\(\$url\);\s*\}/,
+    'Validate::thumbnailUrl must delegate to Validate::imageUrl'
+  );
+
+  // Verify unsafe scheme blocking (data:, javascript:, file:, vbscript:)
+  assert.match(
+    validateContent,
+    /stripos\(\$trimmed,\s*'data:'\)\s*===\s*0\s*\|\|\s*stripos\(\$trimmed,\s*'javascript:'\)\s*===\s*0\s*\|\|\s*stripos\(\$trimmed,\s*'file:'\)\s*===\s*0\s*\|\|\s*stripos\(\$trimmed,\s*'vbscript:'\)\s*===\s*0/,
+    'Validate::imageUrl must block data:, javascript:, file:, and vbscript: protocols'
   );
 
   // Verify null byte rejection
   assert.match(
-    content,
+    validateContent,
     /strpos\(\$trimmed,\s*"\\0"\)\s*!==\s*false\s*\|\|\s*stripos\(\$trimmed,\s*'%00'\)\s*!==\s*false/,
-    'validateThumbnailUrlServer must block null byte injection'
+    'Validate::imageUrl must block null byte injection'
   );
 
-  // Verify path traversal rejection
+  // Verify path traversal & backslash rejection
   assert.match(
-    content,
+    validateContent,
     /strpos\(\$trimmed,\s*'\.\.'\)\s*!==\s*false\s*\|\|\s*stripos\(\$trimmed,\s*'%2e%2e'\)\s*!==\s*false/,
-    'validateThumbnailUrlServer must block directory traversal attempts'
+    'Validate::imageUrl must block directory traversal attempts'
   );
-
-  // Verify backslash rejection
   assert.match(
-    content,
+    validateContent,
     /strpos\(\$trimmed,\s*'\\\\'\)\s*!==\s*false/,
-    'validateThumbnailUrlServer must block backslash characters'
+    'Validate::imageUrl must block backslash characters'
   );
 
-  // Verify query string and fragment blocking on relative paths
+  // Verify protocol-relative URLs, hostname validation, and whitespace/quote rejection
   assert.match(
-    content,
-    /if\s*\(isset\(\$parsed\['query'\]\)\s*\|\|\s*isset\(\$parsed\['fragment'\]\)\)\s*\{\s*return\s*false;\s*\}/,
-    'validateThumbnailUrlServer must reject query strings or fragments on relative paths'
+    validateContent,
+    /str_starts_with\(\$trimmed,\s*'\/\/'\)/,
+    'Validate::imageUrl must block protocol-relative URLs'
+  );
+  assert.match(
+    validateContent,
+    /self::isValidHostname\(\(string\)\$parsed\['host'\]\)/,
+    'Validate::imageUrl must validate external hostnames via isValidHostname()'
   );
 
-  // Verify allowed upload folders pattern
+  // Verify host/user/port/query/fragment blocking on relative paths
   assert.match(
-    content,
-    /\(announcements\|events\|gallery\|initiatives\|officials\|pages\|reports\|schemes\|government_schemes\|videos\)/,
-    'validateThumbnailUrlServer must restrict relative paths to allowed upload subdirectories'
+    validateContent,
+    /!empty\(\$parsed\['host'\]\)\s*\|\|\s*!empty\(\$parsed\['user'\]\)\s*\|\|\s*!empty\(\$parsed\['port'\]\)\s*\|\|\s*isset\(\$parsed\['query'\]\)\s*\|\|\s*isset\(\$parsed\['fragment'\]\)/,
+    'Validate::imageUrl must reject host/user/port/query/fragment on relative paths'
   );
 
-  // Verify SVG exclusion in extension pattern
+  // Verify allowed upload folders pattern (including general) & raster-only extensions
   assert.match(
-    content,
+    validateContent,
+    /\(announcements\|events\|gallery\|initiatives\|officials\|pages\|reports\|schemes\|government_schemes\|videos\|general\)/,
+    'Validate::imageUrl must restrict relative paths to allowed upload subdirectories'
+  );
+  assert.match(
+    validateContent,
     /\\\.\(jpg\|jpeg\|png\|webp\|gif\)\$\/i/,
-    'validateThumbnailUrlServer must only allow raster image extensions (strictly NO SVG)'
+    'Validate::imageUrl must only allow raster image extensions (strictly NO SVG)'
   );
 });
 
-// Behavioral test mimicking PHP validateThumbnailUrlServer logic
+// Behavioral simulation aligned with canonical Validate::imageUrl() / Validate::thumbnailUrl()
+function isValidCanonicalHostname(host: string): boolean {
+  const trimmed = host.trim().toLowerCase();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(trimmed)) {
+    return trimmed.split('.').every((octet) => {
+      const n = Number(octet);
+      return Number.isInteger(n) && n >= 0 && n <= 255;
+    });
+  }
+  if (!trimmed.includes('.') || trimmed.startsWith('.') || trimmed.endsWith('.') || trimmed.includes('..')) {
+    return false;
+  }
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(trimmed);
+}
+
 function simulateValidateThumbnailUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed || Buffer.byteLength(trimmed, 'utf8') > 500) return false;
@@ -139,27 +181,36 @@ function simulateValidateThumbnailUrl(url: string): boolean {
     return false;
   }
 
+  // Block protocol-relative URLs
+  if (trimmed.startsWith('//')) {
+    return false;
+  }
+
   try {
     // Check if it has an external scheme
     if (trimmed.includes('://')) {
       const parsed = new URL(trimmed);
       if (parsed.protocol !== 'https:') return false;
-      if (!parsed.hostname) return false;
+      if (!parsed.hostname || !isValidCanonicalHostname(parsed.hostname)) return false;
+      if (/[\s<>"']/.test(trimmed)) return false;
       const pathname = parsed.pathname;
-      const ext = path.extname(pathname).toLowerCase().replace('.', '');
+      if (/\.(php|phtml|phar|svg|svgz|html|htm|js|exe|sh|bat|cmd|pl|py)(?:\/|$)/i.test(pathname)) {
+        return false;
+      }
+      const ext = path.extname(pathname.replace(/\/+$/, '')).toLowerCase().replace('.', '');
       if (ext) {
-        const blocked = ['php', 'phtml', 'phar', 'svg', 'html', 'htm', 'js', 'exe', 'sh', 'bat', 'cmd', 'pl', 'py'];
+        const blocked = ['php', 'phtml', 'phar', 'svg', 'svgz', 'html', 'htm', 'js', 'exe', 'sh', 'bat', 'cmd', 'pl', 'py'];
         if (blocked.includes(ext)) return false;
       }
       return true;
     }
 
     // Relative path check
-    if (trimmed.includes('?') || trimmed.includes('#')) {
+    if (trimmed.includes('?') || trimmed.includes('#') || trimmed.includes('@') || /:\d+/.test(trimmed)) {
       return false;
     }
 
-    const pattern = /^(?:\/backend-php-mysql|\/uploads|backend-php-mysql|uploads)?\/?(?:uploads\/)?(announcements|events|gallery|initiatives|officials|pages|reports|schemes|government_schemes|videos)\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/i;
+    const pattern = /^(?:\/backend-php-mysql|\/uploads|backend-php-mysql|uploads)?\/?(?:uploads\/)?(announcements|events|gallery|initiatives|officials|pages|reports|schemes|government_schemes|videos|general)\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp|gif)$/i;
     return pattern.test(trimmed);
   } catch {
     return false;
@@ -170,6 +221,7 @@ test('BUG-B04 (Behavioral): validateThumbnailUrl accepts valid paths and rejects
   // Valid legitimate uploads
   assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/announcements/ann_12345.jpg'));
   assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/videos/vid_cover.png'));
+  assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/general/med_cover.webp'));
   assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/government_schemes/scheme_cover.webp'));
   assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/gallery/gal_b51f281c638993b5f375.png'));
   assert.ok(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/officials/off_e696e06970a27022948a.png'));
@@ -179,6 +231,15 @@ test('BUG-B04 (Behavioral): validateThumbnailUrl accepts valid paths and rejects
   assert.ok(simulateValidateThumbnailUrl('uploads/initiatives/ini_1.webp'));
   assert.ok(simulateValidateThumbnailUrl('https://i.ytimg.com/vi/ReuriohyHg0/hqdefault.jpg'));
   assert.ok(simulateValidateThumbnailUrl('https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80'));
+
+  // Protocol-relative, single-label host, whitespace, quote, and scheme-less port/userinfo bypasses
+  assert.strictEqual(simulateValidateThumbnailUrl('//evil.example/uploads/gallery/photo.jpg'), false);
+  assert.strictEqual(simulateValidateThumbnailUrl('https://wrong/photo.jpg'), false);
+  assert.strictEqual(simulateValidateThumbnailUrl('https://example.com/photo%20ok.jpg?q=foo"bar'), false);
+  assert.strictEqual(simulateValidateThumbnailUrl("https://example.com/photo.jpg#frag'x"), false);
+  assert.strictEqual(simulateValidateThumbnailUrl('https://example.com/cover img.jpg'), false);
+  assert.strictEqual(simulateValidateThumbnailUrl('user:pass@cdn.example.org/cover.jpg'), false);
+  assert.strictEqual(simulateValidateThumbnailUrl('example.org:8080/uploads/general/cover.jpg'), false);
 
   // Path traversal attacks
   assert.strictEqual(simulateValidateThumbnailUrl('/backend-php-mysql/uploads/../config/database.php'), false);

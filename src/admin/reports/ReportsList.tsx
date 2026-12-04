@@ -4,6 +4,7 @@ import { ReportItem } from '../../types';
 import { ReportsFilters } from './ReportsFilters';
 import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface ReportsListProps {
   lang: 'mr' | 'en';
@@ -138,7 +139,7 @@ export const ReportsList: React.FC<ReportsListProps> = ({
                 <div className="flex items-start gap-3 min-w-0">
                   {r.coverImageUrl ? (
                     <img
-                      src={r.coverImageUrl}
+                      src={resolveMediaUrl(r.coverImageUrl)}
                       alt={r.title}
                       className="w-12 h-14 object-cover rounded-lg border border-[#D8CEBE] shrink-0"
                     />
@@ -203,7 +204,7 @@ export const ReportsList: React.FC<ReportsListProps> = ({
                   extraActions={
                     r.pdfPlaceholderUrl && r.pdfPlaceholderUrl !== '#' ? (
                       <a
-                        href={r.pdfPlaceholderUrl}
+                        href={resolveMediaUrl(r.pdfPlaceholderUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-2 text-[#244A3A] hover:bg-white rounded-lg cursor-pointer"

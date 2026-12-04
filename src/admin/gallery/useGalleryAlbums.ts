@@ -4,6 +4,14 @@ import { GalleryAlbumItem, CategoryKey } from '../../types';
 import { ApiClient } from '../../api';
 import { useConfirm } from '../shared/useConfirm';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateDateYmd,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface InitialAlbumState {
   albumTitle: string;
@@ -20,7 +28,7 @@ interface InitialAlbumState {
 
 interface UseGalleryAlbumsProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
   onAlbumDeleted?: (id: string) => void;
 }
 
@@ -47,6 +55,9 @@ export function useGalleryAlbums({ lang, showToast, onAlbumDeleted }: UseGallery
   const [isUploadingAlbumCover, setIsUploadingAlbumCover] = useState(false);
   const [albumCoverUploadProgress, setAlbumCoverUploadProgress] = useState(0);
   const [isReorderingAlbumId, setIsReorderingAlbumId] = useState<string | null>(null);
+  const [albumErrors, setAlbumErrors] = useState<
+    FieldErrorMap<'title' | 'eventDate' | 'coverUrl' | 'displayOrder'>
+  >({});
 
   const resetAlbumForm = () => {
     setEditingAlbumId(null);
@@ -61,6 +72,7 @@ export function useGalleryAlbums({ lang, showToast, onAlbumDeleted }: UseGallery
     setAlbumDisplayMode('grid');
     setAlbumDisplayOrder((state.albums?.length || 0) + 1);
     setAlbumPublished(true);
+    setAlbumErrors({});
     setIsSavingAlbum(false);
     setIsUploadingAlbumCover(false);
     setAlbumCoverUploadProgress(0);
@@ -154,10 +166,27 @@ export function useGalleryAlbums({ lang, showToast, onAlbumDeleted }: UseGallery
 
   const handleSaveAlbum = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!albumTitle.trim()) {
-      showToast(lang === 'mr' ? 'कृपया अल्बमचे नाव प्रविष्ट करा.' : 'Please enter album title.');
+    const nextErrors: FieldErrorMap<'title' | 'eventDate' | 'coverUrl' | 'displayOrder'> = {
+      title: validateRequiredText(albumTitle, lang, 'अल्बम नाव (मराठी)', 'Album Title (Marathi)', 255) || undefined,
+      eventDate: validateDateYmd(albumEventDate, lang, { required: false, labelMr: 'कार्यक्रम तारीख', labelEn: 'Event Date' }) || undefined,
+      coverUrl:
+        validateImageSourceUrl(albumCoverUrl, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+      displayOrder:
+        validateNonNegativeInt(albumDisplayOrder, lang, 'प्रदर्शन क्रम', 'Display Order') || undefined,
+    };
+
+    setAlbumErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
       return;
     }
+
     setIsSavingAlbum(true);
     try {
       const payload: Partial<GalleryAlbumItem> = {
@@ -288,7 +317,7 @@ export function useGalleryAlbums({ lang, showToast, onAlbumDeleted }: UseGallery
         lang === 'mr' ? 'अल्बम कव्हर फोटो अपलोड झाला!' : 'Album cover uploaded successfully!'
       );
     } catch (err: unknown) {
-      showToast(formatUploadErrorMessage(err, lang));
+      showToast(formatUploadErrorMessage(err, lang), 'error');
     } finally {
       setIsUploadingAlbumCover(false);
       setAlbumCoverUploadProgress(0);
@@ -298,11 +327,28 @@ export function useGalleryAlbums({ lang, showToast, onAlbumDeleted }: UseGallery
 
   return {
     showAlbumModal, setShowAlbumModal, editingAlbumId,
-    albumTitle, setAlbumTitle, albumTitleEn, setAlbumTitleEn,
+    albumTitle,
+    setAlbumTitle: (v: string) => {
+      setAlbumTitle(v);
+      if (albumErrors.title) setAlbumErrors((p) => ({ ...p, title: undefined }));
+    },
+    albumErrors,
+    setAlbumErrors,
+    albumTitleEn, setAlbumTitleEn,
     albumDesc, setAlbumDesc, albumDescEn, setAlbumDescEn,
     albumCategory, setAlbumCategory, albumCoverUrl, setAlbumCoverUrl,
-    albumEventDate, setAlbumEventDate, albumDisplayMode, setAlbumDisplayMode,
-    albumDisplayOrder, setAlbumDisplayOrder, albumPublished, setAlbumPublished,
+    albumEventDate,
+    setAlbumEventDate: (v: string) => {
+      setAlbumEventDate(v);
+      if (albumErrors.eventDate) setAlbumErrors((p) => ({ ...p, eventDate: undefined }));
+    },
+    albumDisplayMode, setAlbumDisplayMode,
+    albumDisplayOrder,
+    setAlbumDisplayOrder: (v: number) => {
+      setAlbumDisplayOrder(v);
+      if (albumErrors.displayOrder) setAlbumErrors((p) => ({ ...p, displayOrder: undefined }));
+    },
+    albumPublished, setAlbumPublished,
     isSavingAlbum, isDeletingAlbumId, isUploadingAlbumCover,
     albumCoverUploadProgress, isReorderingAlbumId, resetAlbumForm,
     startEditAlbum, isAlbumDirty, handleCloseAlbumModal,

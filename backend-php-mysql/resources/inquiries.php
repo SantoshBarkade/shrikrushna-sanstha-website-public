@@ -21,6 +21,7 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
 
         // 2. Client IP resolution & rate limiting
         $clientIp = getClientIpAddress();
+        $clientIp = mb_substr($clientIp, 0, 45, 'UTF-8');
 
         try {
             $rateStmt = $db->prepare("
@@ -40,13 +41,14 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
             }
         } catch (PDOException $e) {
             error_log("Inquiry rate limit check error: " . $e->getMessage());
+            Response::error('सेवा तात्पुरती उपलब्ध नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा. (Service temporarily unavailable. Please try again later.)', 503);
         }
 
-        // 3. Field extraction & sanitization
-        $name    = substr(trim(strip_tags((string)($payload['name'] ?? ''))), 0, 150);
-        $contact = substr(trim(strip_tags((string)($payload['contact'] ?? ''))), 0, 150);
-        $subject = substr(trim(strip_tags((string)($payload['subject'] ?? ''))), 0, 255);
-        $message = substr(trim(strip_tags((string)($payload['message'] ?? ''))), 0, 5000);
+        // 3. Field extraction & sanitization (UTF-8 safe truncation)
+        $name    = mb_substr(trim(strip_tags((string)($payload['name'] ?? ''))), 0, 150, 'UTF-8');
+        $contact = mb_substr(trim(strip_tags((string)($payload['contact'] ?? ''))), 0, 150, 'UTF-8');
+        $subject = mb_substr(trim(strip_tags((string)($payload['subject'] ?? ''))), 0, 255, 'UTF-8');
+        $message = mb_substr(trim(strip_tags((string)($payload['message'] ?? ''))), 0, 5000, 'UTF-8');
 
         if (mb_strlen($name, 'UTF-8') < 2) {
             Response::error('कृपया तुमचे पूर्ण नाव प्रविष्ट करा (किमान २ अक्षरे). (Name must be at least 2 characters.)', 400);
@@ -201,7 +203,8 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
             $repliedBy = $existing['replied_by'];
 
             if ($newStatus === 'replied' && empty($repliedAt)) {
-                $repliedAt = date('Y-m-d H:i:s');
+                // Record replied_at in UTC to match MySQL session CURRENT_TIMESTAMP on created_at/updated_at
+                $repliedAt = gmdate('Y-m-d H:i:s');
                 $repliedBy = $currentAdmin['id'] ?? null;
             }
 

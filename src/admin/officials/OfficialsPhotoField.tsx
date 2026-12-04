@@ -4,10 +4,11 @@ import { ApiClient } from '../../api';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import {
-  DEFAULT_OFFICIAL_FALLBACK_IMAGE,
   formatOfficialPreviewAlt,
   getOfficialInitials,
 } from '../../utils/officialUtils';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface OfficialsPhotoFieldProps {
   lang: 'mr' | 'en';
@@ -15,6 +16,8 @@ interface OfficialsPhotoFieldProps {
   offNameEn: string;
   offImageUrl: string;
   setOffImageUrl: (url: string) => void;
+  onClearPhoto?: () => void;
+  photoUrlFieldError?: string | null;
   offPhotoSource: 'upload' | 'url';
   setOffPhotoSource: (s: 'upload' | 'url') => void;
   isUploadingOffPhoto: boolean;
@@ -25,7 +28,7 @@ interface OfficialsPhotoFieldProps {
   setOffPhotoUploadError: (e: string | null) => void;
   offPendingPreview: string | null;
   setOffPendingPreview: (p: string | null) => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
@@ -34,6 +37,8 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
   offNameEn,
   offImageUrl,
   setOffImageUrl,
+  onClearPhoto,
+  photoUrlFieldError,
   offPhotoSource,
   setOffPhotoSource,
   isUploadingOffPhoto,
@@ -134,7 +139,7 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
                   } catch (err: unknown) {
                     const errMsg = formatUploadErrorMessage(err, lang);
                     setOffPhotoUploadError(errMsg);
-                    showToast(errMsg);
+                    showToast(errMsg, 'error');
                   } finally {
                     setIsUploadingOffPhoto(false);
                     URL.revokeObjectURL(localBlobUrl);
@@ -147,7 +152,7 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
 
             <div className="text-[11px] text-[#55635B]">
               {lang === 'mr'
-                ? 'समर्थित: JPG, PNG, WebP (कमाल आकार: ५MB). सर्व्हरवर सुरक्षित साठवले जाईल.'
+                ? 'समर्थित: JPG, PNG, WebP, GIF (कमाल आकार: ५MB). सर्व्हरवर सुरक्षित साठवले जाईल.'
                 : 'Supported: JPG, PNG, WebP (Max 5MB). Stored safely on server.'}
             </div>
           </div>
@@ -175,13 +180,17 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
           <input
             type="url"
             value={offImageUrl}
+            aria-invalid={Boolean(photoUrlFieldError)}
             onChange={(e) => {
               setOffImageUrl(e.target.value);
               setOffPhotoUploadError(null);
             }}
             placeholder="https://example.com/photo.jpg"
-            className="w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+            className={`w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+              photoUrlFieldError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={photoUrlFieldError} />
           <p className="text-[11px] text-[#78827A]">
             {lang === 'mr'
               ? 'केवळ सुरक्षित HTTPS बाह्य लिंक समर्थित आहेत.'
@@ -205,7 +214,11 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
             <button
               type="button"
               onClick={() => {
-                setOffImageUrl('');
+                if (onClearPhoto) {
+                  onClearPhoto();
+                } else {
+                  setOffImageUrl('');
+                }
                 setOffPendingPreview(null);
                 setOffPhotoUploadError(null);
               }}
@@ -221,13 +234,16 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
           <div className="flex flex-wrap items-center gap-5 sm:gap-6">
             {/* 1. Standard Rectangular Preview */}
             <div className="flex flex-col items-center gap-1.5 shrink-0">
-              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-[#D8CEBE] shadow-xs bg-slate-100 shrink-0">
+              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-[#D8CEBE] shadow-xs bg-[#244A3A] text-white flex items-center justify-center shrink-0">
+                <span className="text-sm font-serif font-bold tracking-wider">
+                  {getOfficialInitials(offName, offNameEn)}
+                </span>
                 <img
-                  src={offPendingPreview || offImageUrl}
+                  src={offPendingPreview || resolveMediaUrl(offImageUrl)}
                   alt={formatOfficialPreviewAlt(offName, offNameEn, lang, false)}
-                  className="w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = DEFAULT_OFFICIAL_FALLBACK_IMAGE;
+                    e.currentTarget.style.display = 'none';
                   }}
                 />
               </div>
@@ -238,13 +254,16 @@ export const OfficialsPhotoField: React.FC<OfficialsPhotoFieldProps> = ({
 
             {/* 2. Circular Avatar Preview (ADM-13) */}
             <div className="flex flex-col items-center gap-1.5 shrink-0">
-              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#244A3A]/25 ring-2 ring-[#B58A4A]/25 shadow-sm bg-slate-100 shrink-0">
+              <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#244A3A]/25 ring-2 ring-[#B58A4A]/25 shadow-sm bg-[#244A3A] text-white flex items-center justify-center shrink-0">
+                <span className="text-sm font-serif font-bold tracking-wider">
+                  {getOfficialInitials(offName, offNameEn)}
+                </span>
                 <img
-                  src={offPendingPreview || offImageUrl}
+                  src={offPendingPreview || resolveMediaUrl(offImageUrl)}
                   alt={formatOfficialPreviewAlt(offName, offNameEn, lang, true)}
-                  className="w-full h-full rounded-full object-cover object-top"
+                  className="absolute inset-0 w-full h-full rounded-full object-cover object-top"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = DEFAULT_OFFICIAL_FALLBACK_IMAGE;
+                    e.currentTarget.style.display = 'none';
                   }}
                 />
               </div>

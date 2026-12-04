@@ -64,9 +64,8 @@ return [
         }
 
         if (!empty($portalUrl)) {
-            $pParsed = parse_url($portalUrl);
-            if (!$pParsed || empty($pParsed['scheme']) || strtolower($pParsed['scheme']) !== 'https' || mb_strlen($portalUrl, 'UTF-8') > 500) {
-                Response::error('अधिकृत पोर्टलसाठी वैध HTTPS लिंक आवश्यक आहे. (Valid HTTPS portal URL <= 500 chars required.)', 400);
+            if (!Validate::externalHttpsUrl($portalUrl, 500)) {
+                Response::error('अधिकृत पोर्टलसाठी वैध HTTPS लिंक आवश्यक आहे (उदा. https://example.gov.in). (Valid HTTPS portal URL <= 500 chars required.)', 400);
             }
         } else {
             $portalUrl = null;
@@ -143,8 +142,16 @@ return [
         $benefitsEn = array_key_exists('benefits_en', $payload) || array_key_exists('benefitsEn', $payload)
             ? Validate::optionalEnglishText($payload['benefits_en'] ?? ($payload['benefitsEn'] ?? null), 0, true)
             : $existing['benefits_en'];
-        $portalUrl = isset($payload['official_portal_url']) ? trim((string)$payload['official_portal_url']) : (isset($payload['officialPortalUrl']) ? trim((string)$payload['officialPortalUrl']) : $existing['official_portal_url']);
-        $coverUrl = isset($payload['cover_image_url']) ? trim((string)$payload['cover_image_url']) : (isset($payload['coverImageUrl']) ? trim((string)$payload['coverImageUrl']) : $existing['cover_image_url']);
+        $portalUrl = array_key_exists('official_portal_url', $payload)
+            ? trim((string)($payload['official_portal_url'] ?? ''))
+            : (array_key_exists('officialPortalUrl', $payload)
+                ? trim((string)($payload['officialPortalUrl'] ?? ''))
+                : ($existing['official_portal_url'] ?? ''));
+        $coverUrl = array_key_exists('cover_image_url', $payload)
+            ? trim((string)($payload['cover_image_url'] ?? ''))
+            : (array_key_exists('coverImageUrl', $payload)
+                ? trim((string)($payload['coverImageUrl'] ?? ''))
+                : ($existing['cover_image_url'] ?? ''));
         $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
         $pub = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
         $feat = isset($payload['featured']) ? ((bool)$payload['featured'] ? 1 : 0) : (int)$existing['featured'];
@@ -160,9 +167,8 @@ return [
         }
 
         if (!empty($portalUrl)) {
-            $pParsed = parse_url($portalUrl);
-            if (!$pParsed || empty($pParsed['scheme']) || strtolower($pParsed['scheme']) !== 'https' || mb_strlen($portalUrl, 'UTF-8') > 500) {
-                Response::error('अधिकृत पोर्टलसाठी वैध HTTPS लिंक आवश्यक आहे. (Valid HTTPS portal URL <= 500 chars required.)', 400);
+            if (!Validate::externalHttpsUrl($portalUrl, 500)) {
+                Response::error('अधिकृत पोर्टलसाठी वैध HTTPS लिंक आवश्यक आहे (उदा. https://example.gov.in). (Valid HTTPS portal URL <= 500 chars required.)', 400);
             }
         } else {
             $portalUrl = null;

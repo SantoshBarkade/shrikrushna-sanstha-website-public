@@ -14,7 +14,10 @@ export async function createAnnouncement(
     ...item,
     id: tempId,
   };
-  const dbPayload = mapAnnouncementToDb(fullItem);
+  const dbPayload = {
+    ...mapAnnouncementToDb(fullItem),
+    photos: Array.isArray(fullItem.images) ? fullItem.images : [],
+  };
 
   const response = await authFetch(`/content.php?resource=announcements`, {
     method: 'POST',
@@ -29,7 +32,7 @@ export async function createAnnouncement(
     throw new Error(data?.message || `Failed to create announcement (HTTP ${response.status})`);
   }
 
-  return mapAnnouncementFromDb(data.data);
+  return mapAnnouncementFromDb(data.data, data.data?.photos);
 }
 
 /**
@@ -52,6 +55,7 @@ export async function updateAnnouncement(
   if (item.dateEn !== undefined) payload.event_date_en = item.dateEn;
   if (item.isUpcoming !== undefined) payload.is_upcoming = item.isUpcoming ? 1 : 0;
   if (item.coverImageUrl !== undefined) payload.cover_image_url = item.coverImageUrl;
+  if (item.images !== undefined) payload.photos = Array.isArray(item.images) ? item.images : [];
   if ((item as any).displayOrder !== undefined) payload.display_order = (item as any).displayOrder;
   if (item.published !== undefined) payload.published = item.published ? 1 : 0;
 
@@ -71,7 +75,7 @@ export async function updateAnnouncement(
     throw new Error(data?.message || `Failed to update announcement (HTTP ${response.status})`);
   }
 
-  return mapAnnouncementFromDb(data.data);
+  return mapAnnouncementFromDb(data.data, data.data?.photos);
 }
 
 /**

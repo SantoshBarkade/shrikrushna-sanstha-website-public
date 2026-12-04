@@ -10,7 +10,7 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
  */
 
 return function (PDO $db, string $method, bool $isAdmin, array $payload, array $query): void {
-    $publishedClause = $isAdmin ? "1=1" : "is_published = 1";
+    $publishedClause = $isAdmin ? "1=1" : "ps.is_published = 1 AND sp.is_published = 1";
 
     if ($method === 'GET') {
         try {
@@ -19,11 +19,12 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
 
             if (!empty($targetId) && is_numeric($targetId)) {
                 $secStmt = $db->prepare("
-                    SELECT id, page_slug, section_key, title_mr, title_en, subtitle_mr, subtitle_en,
-                           content_mr, content_en, image_url, image_alt_mr, image_alt_en,
-                           display_order, is_published, updated_at
-                    FROM page_sections
-                    WHERE id = ? AND ({$publishedClause})
+                    SELECT ps.id, ps.page_slug, ps.section_key, ps.title_mr, ps.title_en, ps.subtitle_mr, ps.subtitle_en,
+                           ps.content_mr, ps.content_en, ps.image_url, ps.image_alt_mr, ps.image_alt_en,
+                           ps.display_order, ps.is_published, ps.updated_at
+                    FROM page_sections ps
+                    LEFT JOIN site_pages sp ON sp.slug = ps.page_slug
+                    WHERE ps.id = ? AND ({$publishedClause})
                     LIMIT 1
                 ");
                 $secStmt->execute([(int)$targetId]);
@@ -35,12 +36,13 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 }
             } elseif (!empty($targetPage)) {
                 $secStmt = $db->prepare("
-                    SELECT id, page_slug, section_key, title_mr, title_en, subtitle_mr, subtitle_en,
-                           content_mr, content_en, image_url, image_alt_mr, image_alt_en,
-                           display_order, is_published, updated_at
-                    FROM page_sections
-                    WHERE page_slug = ? AND ({$publishedClause})
-                    ORDER BY display_order ASC, id ASC
+                    SELECT ps.id, ps.page_slug, ps.section_key, ps.title_mr, ps.title_en, ps.subtitle_mr, ps.subtitle_en,
+                           ps.content_mr, ps.content_en, ps.image_url, ps.image_alt_mr, ps.image_alt_en,
+                           ps.display_order, ps.is_published, ps.updated_at
+                    FROM page_sections ps
+                    LEFT JOIN site_pages sp ON sp.slug = ps.page_slug
+                    WHERE ps.page_slug = ? AND ({$publishedClause})
+                    ORDER BY ps.display_order ASC, ps.id ASC
                 ");
                 $secStmt->execute([$targetPage]);
                 $data = $secStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -52,12 +54,13 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 unset($row);
             } else {
                 $data = $db->query("
-                    SELECT id, page_slug, section_key, title_mr, title_en, subtitle_mr, subtitle_en,
-                           content_mr, content_en, image_url, image_alt_mr, image_alt_en,
-                           display_order, is_published, updated_at
-                    FROM page_sections
+                    SELECT ps.id, ps.page_slug, ps.section_key, ps.title_mr, ps.title_en, ps.subtitle_mr, ps.subtitle_en,
+                           ps.content_mr, ps.content_en, ps.image_url, ps.image_alt_mr, ps.image_alt_en,
+                           ps.display_order, ps.is_published, ps.updated_at
+                    FROM page_sections ps
+                    LEFT JOIN site_pages sp ON sp.slug = ps.page_slug
                     WHERE {$publishedClause}
-                    ORDER BY page_slug ASC, display_order ASC, id ASC
+                    ORDER BY ps.page_slug ASC, ps.display_order ASC, ps.id ASC
                 ")->fetchAll(PDO::FETCH_ASSOC);
                 foreach ($data as &$row) {
                     $row['id'] = (int)$row['id'];
@@ -90,7 +93,16 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
         $imageUrl   = trim((string)($payload['image_url'] ?? ($payload['imageUrl'] ?? '')));
         $altMr      = trim((string)($payload['image_alt_mr'] ?? ($payload['imageAltMr'] ?? '')));
         $altEn      = Validate::optionalEnglishText($payload['image_alt_en'] ?? ($payload['imageAltEn'] ?? null), 255, false);
-        $order      = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $hasOrder   = array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload);
+        $rawOrder   = array_key_exists('display_order', $payload) ? $payload['display_order'] : ($payload['displayOrder'] ?? null);
+        if ($hasOrder && $rawOrder !== null && $rawOrder !== '') {
+            $order = Validate::nonNegativeInt($rawOrder);
+            if ($order === null) {
+                Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
+        } else {
+            $order = 0;
+        }
         $isPub      = isset($payload['is_published']) ? ((bool)$payload['is_published'] ? 1 : 0) : (isset($payload['isPublished']) ? ((bool)$payload['isPublished'] ? 1 : 0) : 1);
 
         if (empty($pageSlug)) {
@@ -183,8 +195,8 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
             $updates = [];
             $params = [':id' => $id];
 
-            if (array_key_exists('title_mr', $payload)) {
-                $val = trim((string)$payload['title_mr']);
+            if (array_key_exists('title_mr', $payload) || array_key_exists('titleMr', $payload)) {
+                $val = trim((string)($payload['title_mr'] ?? ($payload['titleMr'] ?? '')));
                 if (empty($val)) {
                     Response::error('मराठी शीर्षक आवश्यक आहे.', 400);
                 }
@@ -195,16 +207,17 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 $updates[] = "title_en = :title_en";
                 $params[':title_en'] = Validate::optionalEnglishText($payload['title_en'] ?? ($payload['titleEn'] ?? null), 255, true);
             }
-            if (array_key_exists('subtitle_mr', $payload)) {
+            if (array_key_exists('subtitle_mr', $payload) || array_key_exists('subtitleMr', $payload)) {
+                $subMrVal = $payload['subtitle_mr'] ?? ($payload['subtitleMr'] ?? null);
                 $updates[] = "subtitle_mr = :sub_mr";
-                $params[':sub_mr'] = trim((string)$payload['subtitle_mr']) ?: null;
+                $params[':sub_mr'] = $subMrVal !== null && trim((string)$subMrVal) !== '' ? trim((string)$subMrVal) : null;
             }
             if (array_key_exists('subtitle_en', $payload) || array_key_exists('subtitleEn', $payload)) {
                 $updates[] = "subtitle_en = :sub_en";
                 $params[':sub_en'] = Validate::optionalEnglishText($payload['subtitle_en'] ?? ($payload['subtitleEn'] ?? null), 255, false);
             }
-            if (array_key_exists('content_mr', $payload)) {
-                $val = trim((string)$payload['content_mr']);
+            if (array_key_exists('content_mr', $payload) || array_key_exists('contentMr', $payload)) {
+                $val = trim((string)($payload['content_mr'] ?? ($payload['contentMr'] ?? '')));
                 if (empty($val)) {
                     Response::error('मराठी मजकूर आवश्यक आहे.', 400);
                 }
@@ -215,29 +228,39 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 $updates[] = "content_en = :content_en";
                 $params[':content_en'] = Validate::optionalEnglishText($payload['content_en'] ?? ($payload['contentEn'] ?? null), 0, true);
             }
-            if (array_key_exists('image_url', $payload)) {
-                $img = trim((string)$payload['image_url']);
+            if (array_key_exists('image_url', $payload) || array_key_exists('imageUrl', $payload)) {
+                $rawImg = $payload['image_url'] ?? ($payload['imageUrl'] ?? null);
+                $img = $rawImg !== null ? trim((string)$rawImg) : '';
                 if (!empty($img) && !Validate::imageUrl($img)) {
                     Response::error('अवैध चित्र लिंक. (Invalid image URL.)', 400);
                 }
                 $updates[] = "image_url = :image_url";
-                $params[':image_url'] = $img ?: null;
+                $params[':image_url'] = $img !== '' ? $img : null;
             }
-            if (array_key_exists('image_alt_mr', $payload)) {
+            if (array_key_exists('image_alt_mr', $payload) || array_key_exists('imageAltMr', $payload)) {
+                $rawAltMr = $payload['image_alt_mr'] ?? ($payload['imageAltMr'] ?? null);
                 $updates[] = "image_alt_mr = :alt_mr";
-                $params[':alt_mr'] = trim((string)$payload['image_alt_mr']) ?: null;
+                $params[':alt_mr'] = $rawAltMr !== null && trim((string)$rawAltMr) !== '' ? trim((string)$rawAltMr) : null;
             }
             if (array_key_exists('image_alt_en', $payload) || array_key_exists('imageAltEn', $payload)) {
                 $updates[] = "image_alt_en = :alt_en";
                 $params[':alt_en'] = Validate::optionalEnglishText($payload['image_alt_en'] ?? ($payload['imageAltEn'] ?? null), 255, false);
             }
-            if (array_key_exists('display_order', $payload)) {
-                $updates[] = "display_order = :disp_order";
-                $params[':disp_order'] = (int)$payload['display_order'];
+            if (array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload)) {
+                $rawOrder = array_key_exists('display_order', $payload) ? $payload['display_order'] : $payload['displayOrder'];
+                if ($rawOrder !== null && $rawOrder !== '') {
+                    $parsedOrder = Validate::nonNegativeInt($rawOrder);
+                    if ($parsedOrder === null) {
+                        Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+                    }
+                    $updates[] = "display_order = :disp_order";
+                    $params[':disp_order'] = $parsedOrder;
+                }
             }
-            if (array_key_exists('is_published', $payload)) {
+            if (array_key_exists('is_published', $payload) || array_key_exists('isPublished', $payload)) {
+                $rawPub = array_key_exists('is_published', $payload) ? $payload['is_published'] : $payload['isPublished'];
                 $updates[] = "is_published = :is_pub";
-                $params[':is_pub'] = (bool)$payload['is_published'] ? 1 : 0;
+                $params[':is_pub'] = (bool)$rawPub ? 1 : 0;
             }
 
             if (!empty($updates)) {

@@ -33,12 +33,12 @@ export const ReportDetailModal: React.FC<ReportDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white border border-slate-200 rounded-2xl overflow-hidden max-w-2xl w-full shadow-2xl relative"
+        className="bg-white border border-slate-200 rounded-2xl overflow-hidden max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 bg-[#061A3C] text-white flex items-center justify-between border-b border-slate-700">
-          <div className="flex items-center gap-2.5 truncate pr-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#061A3C] text-white flex items-center justify-between border-b border-slate-700 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 truncate pr-3">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
               {category}
             </span>
@@ -56,7 +56,7 @@ export const ReportDetailModal: React.FC<ReportDetailModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           <div className="space-y-1">
             <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-900 leading-snug">
               {title}

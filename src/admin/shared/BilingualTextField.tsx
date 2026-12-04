@@ -1,4 +1,5 @@
 import React from 'react';
+import { InlineFieldError } from './InlineFieldError';
 
 export const ENGLISH_OPTIONAL_HELP_TEXT = 'रिकामे ठेवल्यास इंग्रजी वेबसाइटवर मराठी मजकूर दिसेल. / If left empty, the English website shows the Marathi text.';
 
@@ -29,6 +30,8 @@ export interface BilingualTextFieldProps {
   idEn?: string;
   disabled?: boolean;
   showEnglishHelp?: boolean;
+  errorMr?: string | null;
+  errorEn?: string | null;
 }
 
 export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
@@ -54,13 +57,16 @@ export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
   idEn,
   disabled = false,
   showEnglishHelp = true,
+  errorMr,
+  errorEn,
 }) => {
   const defaultClass = multiline
     ? 'w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]'
     : 'w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]';
 
-  const finalClassMr = inputClassNameMr || inputClassName || defaultClass;
-  const finalClassEn = inputClassNameEn || inputClassName || defaultClass;
+  const errBorder = ' border-[#C84B31] focus:border-[#8F3426]';
+  const finalClassMr = `${inputClassNameMr || inputClassName || defaultClass}${errorMr ? errBorder : ''}`;
+  const finalClassEn = `${inputClassNameEn || inputClassName || defaultClass}${errorEn ? errBorder : ''}`;
 
   return (
     <div className={containerClassName}>
@@ -74,6 +80,7 @@ export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
             rows={rows}
             required={requiredMr}
             disabled={disabled}
+            aria-invalid={Boolean(errorMr)}
             value={valueMr}
             onChange={(e) => onChangeMr(e.target.value)}
             placeholder={placeholderMr}
@@ -85,12 +92,14 @@ export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
             type={type}
             required={requiredMr}
             disabled={disabled}
+            aria-invalid={Boolean(errorMr)}
             value={valueMr}
             onChange={(e) => onChangeMr(e.target.value)}
             placeholder={placeholderMr}
             className={finalClassMr}
           />
         )}
+        <InlineFieldError message={errorMr} />
       </div>
 
       <div>
@@ -103,6 +112,7 @@ export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
             rows={rows}
             required={requiredEn}
             disabled={disabled}
+            aria-invalid={Boolean(errorEn)}
             value={valueEn}
             onChange={(e) => onChangeEn(e.target.value)}
             placeholder={placeholderEn}
@@ -114,12 +124,14 @@ export const BilingualTextField: React.FC<BilingualTextFieldProps> = ({
             type={type}
             required={requiredEn}
             disabled={disabled}
+            aria-invalid={Boolean(errorEn)}
             value={valueEn}
             onChange={(e) => onChangeEn(e.target.value)}
             placeholder={placeholderEn}
             className={finalClassEn}
           />
         )}
+        <InlineFieldError message={errorEn} />
         {showEnglishHelp && <EnglishOptionalHelp />}
       </div>
     </div>

@@ -1,6 +1,15 @@
 import type { AnnouncementItem, CategoryKey } from '../types/index.ts';
 import { toBoolean } from './helpers.ts';
 
+export interface DbAnnouncementPhotoRow {
+  id?: number | string;
+  announcement_id?: string;
+  image_url: string;
+  caption_mr?: string | null;
+  caption_en?: string | null;
+  display_order?: number;
+}
+
 export interface DbAnnouncementRow {
   id: string;
   title_mr: string;
@@ -16,20 +25,23 @@ export interface DbAnnouncementRow {
   cover_image_url?: string | null;
   display_order?: number;
   published?: number | boolean;
-  photos?: string[];
+  photos?: Array<DbAnnouncementPhotoRow | string>;
   created_at?: string;
   updated_at?: string;
 }
 
 export function mapAnnouncementFromDb(
   row: DbAnnouncementRow,
-  additionalPhotos?: string[]
+  additionalPhotos?: Array<DbAnnouncementPhotoRow | string>
 ): AnnouncementItem {
-  const images = Array.isArray(additionalPhotos)
+  const rawPhotos = Array.isArray(additionalPhotos)
     ? additionalPhotos
     : Array.isArray(row.photos)
     ? row.photos
     : [];
+  const images = rawPhotos
+    .map((p) => (typeof p === 'string' ? p : p?.image_url || ''))
+    .filter(Boolean);
 
   return {
     id: String(row.id || ''),

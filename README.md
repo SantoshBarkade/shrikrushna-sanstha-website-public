@@ -42,6 +42,9 @@ Rural development and social welfare NGO web platform for Shrikrushna Sanskrutik
 
 ### Production Release Packaging & Deployment
 
+> [!CAUTION]
+> **NEVER import `backend-php-mysql/database/backups/*.sql`, `demo_seed.sql`, or a clone/dump of the local development database into production.** Local dumps contain development `admins` records, `admin_tokens`, and `login_attempts`. Always initialize production from `schema.sql` (+ required `upgrade_*.sql`) and generate unique per-admin credentials offline with `php tools/set_admin_password.php --print-sql`.
+
 1. Run `npm run release` on your development workstation.
 2. The release packaging script compiles the frontend (`dist/`), packages backend assets with strict exclusion of secrets and uploaded media, performs an automated safety check, and creates a timestamped folder: `release/<YYYY-MM-DD_HHmm>/`.
 3. Schema changes after launch ship as `database/upgrade_YYYYMMDD.sql`; run the new files in phpMyAdmin before uploading the site.
@@ -51,3 +54,16 @@ Rural development and social welfare NGO web platform for Shrikrushna Sanskrutik
 
 - **Database**: Export MySQL database using `mysqldump` or cPanel phpMyAdmin export weekly.
 - **Uploaded Media**: Archive `public_html/backend-php-mysql/uploads/` directory on every content release.
+
+## Split Deployment (Vercel Frontend + cPanel PHP/MySQL Backend)
+
+When hosting the React/Vite frontend on Vercel while keeping the PHP REST API, MySQL database, and `uploads/` on cPanel Apache:
+
+1. **Vercel Header & Dotfile Configuration**: Root `vercel.json` builds `dist/` via `npm run build`, mirrors the Apache security headers and cache policies from `public/.htaccess`, and prevents direct static serving of `/.htaccess`.
+2. **Vercel Build Environment Variables** (Project Settings -> Environment Variables; public build-time URLs only — never place DB secrets here):
+   - `VITE_API_BASE_URL`: Required. Full HTTPS URL to the cPanel PHP API endpoint directory, e.g. `https://cms.example.org/backend-php-mysql/api` (no trailing slash).
+   - `VITE_MEDIA_BASE_URL`: Optional. Explicit HTTPS origin for uploaded media (`https://cms.example.org`), only needed if media is served from a different host than `VITE_API_BASE_URL` (otherwise derived automatically from `VITE_API_BASE_URL`).
+3. **cPanel Backend CORS Configuration (`backend-php-mysql/.env`)**:
+   - Set `APP_ENV=production`.
+   - Set `FRONTEND_URL` to a comma-separated list of the exact allowed frontend origins (scheme + host + optional port, no trailing slash), e.g. `https://shrikrushnasanstha.org,https://your-app.vercel.app`.
+   - **Important**: Backend CORS validation in `backend-php-mysql/config/database.php` rejects wildcard origins such as `*` or `https://*.vercel.app`. Any preview or custom Vercel origin must be explicitly listed in `FRONTEND_URL` while testing and removed afterward if temporary.

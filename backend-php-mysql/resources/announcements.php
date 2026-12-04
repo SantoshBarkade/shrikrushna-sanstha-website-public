@@ -8,6 +8,33 @@ if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === basename(__FILE__)) {
  * Resource configuration and handlers for Announcements
  */
 
+function saveAnnouncementPhotos(PDO $db, string $annId, array $photos): void {
+    $delStmt = $db->prepare("DELETE FROM announcement_photos WHERE announcement_id = :id");
+    $delStmt->execute([':id' => $annId]);
+
+    $insStmt = $db->prepare("
+        INSERT INTO announcement_photos (announcement_id, image_url, caption_mr, caption_en, display_order)
+        VALUES (:announcement_id, :image_url, :caption_mr, :caption_en, :display_order)
+    ");
+
+    $order = 1;
+    foreach ($photos as $p) {
+        $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? '')) : trim((string)$p);
+        if (!empty($pUrl) && Validate::imageUrl($pUrl)) {
+            $capMr = is_array($p) ? trim((string)($p['caption_mr'] ?? '')) : null;
+            $capEn = is_array($p) ? trim((string)($p['caption_en'] ?? '')) : null;
+            $pOrder = is_array($p) && isset($p['display_order']) ? (int)$p['display_order'] : $order++;
+            $insStmt->execute([
+                ':announcement_id' => $annId,
+                ':image_url'       => mb_substr($pUrl, 0, 500, 'UTF-8'),
+                ':caption_mr'      => !empty($capMr) ? mb_substr($capMr, 0, 255, 'UTF-8') : null,
+                ':caption_en'      => !empty($capEn) ? mb_substr($capEn, 0, 255, 'UTF-8') : null,
+                ':display_order'   => $pOrder,
+            ]);
+        }
+    }
+}
+
 return [
     'table' => 'announcements',
     'select_columns' => [
@@ -30,6 +57,27 @@ return [
         'deleted'     => 'बातम्या / कार्यक्रम यशस्वीरीत्या हटवला. (Announcement successfully deleted.)',
         'id_required' => 'बातम्या / कार्यक्रम आयडी आवश्यक आहे. (Announcement ID is required.)',
     ],
+    'afterFetch' => function (PDO $db, array $data, bool $isAdmin): array {
+        if (empty($data)) return $data;
+        $annIds = array_column($data, 'id');
+        $placeholders = implode(',', array_fill(0, count($annIds), '?'));
+        $photoStmt = $db->prepare("
+            SELECT id, announcement_id, image_url, caption_mr, caption_en, display_order
+            FROM announcement_photos
+            WHERE announcement_id IN ({$placeholders})
+            ORDER BY display_order ASC, id ASC
+        ");
+        $photoStmt->execute($annIds);
+        $photosByAnn = [];
+        while ($photo = $photoStmt->fetch(PDO::FETCH_ASSOC)) {
+            $photosByAnn[$photo['announcement_id']][] = $photo;
+        }
+        foreach ($data as &$ann) {
+            $ann['photos'] = $photosByAnn[$ann['id']] ?? [];
+        }
+        unset($ann);
+        return $data;
+    },
     'beforeCreate' => function (array $payload): array {
         $titleMr = trim((string)($payload['title_mr'] ?? ($payload['title'] ?? '')));
         $titleEn = Validate::optionalEnglishText($payload['title_en'] ?? ($payload['titleEn'] ?? null), 255, true);
@@ -42,7 +90,11 @@ return [
         $eventDateEn = Validate::optionalEnglishText($payload['event_date_en'] ?? ($payload['dateEn'] ?? null), 50, true);
         $isUpcoming = isset($payload['is_upcoming']) ? ((bool)$payload['is_upcoming'] ? 1 : 0) : (isset($payload['isUpcoming']) ? ((bool)$payload['isUpcoming'] ? 1 : 0) : 1);
         $coverUrl = trim((string)($payload['cover_image_url'] ?? ($payload['coverImageUrl'] ?? '')));
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? 0);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : 1;
 
         if (empty($titleMr)) {
@@ -64,6 +116,16 @@ return [
             }
         } else {
             $coverUrl = null;
+        }
+
+        $photos = $payload['photos'] ?? ($payload['images'] ?? []);
+        if (is_array($photos)) {
+            foreach ($photos as $p) {
+                $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? '')) : trim((string)$p);
+                if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                    Response::error('अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for additional photos.)', 400);
+                }
+            }
         }
 
         $newId = trim((string)($payload['id'] ?? ''));
@@ -88,6 +150,17 @@ return [
             'published'       => $pub,
         ];
     },
+    'afterCreate' => function (PDO $db, array $created, array $payload): array {
+        $annId = $created['id'];
+        $photos = $payload['photos'] ?? ($payload['images'] ?? []);
+        if (is_array($photos) && !empty($photos)) {
+            saveAnnouncementPhotos($db, $annId, $photos);
+        }
+        $photoStmt = $db->prepare("SELECT id, announcement_id, image_url, caption_mr, caption_en, display_order FROM announcement_photos WHERE announcement_id = :id ORDER BY display_order ASC, id ASC");
+        $photoStmt->execute([':id' => $annId]);
+        $created['photos'] = $photoStmt->fetchAll(PDO::FETCH_ASSOC);
+        return $created;
+    },
     'beforeUpdate' => function (array $payload, array $existing): array {
         $titleMr = isset($payload['title_mr']) ? trim((string)$payload['title_mr']) : (isset($payload['title']) ? trim((string)$payload['title']) : $existing['title_mr']);
         $titleEn = array_key_exists('title_en', $payload) || array_key_exists('titleEn', $payload)
@@ -107,8 +180,16 @@ return [
             ? Validate::optionalEnglishText($payload['event_date_en'] ?? ($payload['dateEn'] ?? null), 50, true)
             : $existing['event_date_en'];
         $isUpcoming = isset($payload['is_upcoming']) ? ((bool)$payload['is_upcoming'] ? 1 : 0) : (isset($payload['isUpcoming']) ? ((bool)$payload['isUpcoming'] ? 1 : 0) : (int)$existing['is_upcoming']);
-        $coverUrl = isset($payload['cover_image_url']) ? trim((string)$payload['cover_image_url']) : (isset($payload['coverImageUrl']) ? trim((string)$payload['coverImageUrl']) : $existing['cover_image_url']);
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $coverUrl = array_key_exists('cover_image_url', $payload)
+            ? trim((string)($payload['cover_image_url'] ?? ''))
+            : (array_key_exists('coverImageUrl', $payload)
+                ? trim((string)($payload['coverImageUrl'] ?? ''))
+                : ($existing['cover_image_url'] ?? ''));
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? $existing['display_order']);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
 
         if (empty($titleMr)) {
@@ -129,13 +210,25 @@ return [
             $coverUrl = null;
         }
 
+        if (isset($payload['photos']) || isset($payload['images'])) {
+            $photos = $payload['photos'] ?? ($payload['images'] ?? []);
+            if (is_array($photos)) {
+                foreach ($photos as $p) {
+                    $pUrl = is_array($p) ? trim((string)($p['image_url'] ?? '')) : trim((string)$p);
+                    if (!empty($pUrl) && !Validate::imageUrl($pUrl)) {
+                        Response::error('अतिरिक्त फोटोसाठी वैध HTTPS इमेज लिंक किंवा अपलोड केलेला फोटो आवश्यक आहे. (Valid uploaded or HTTPS URL required for additional photos.)', 400);
+                    }
+                }
+            }
+        }
+
         return [
             'title_mr'        => $titleMr,
             'title_en'        => $titleEn,
-            'event_date_mr'   => mb_substr($eventDateMr, 0, 50, 'UTF-8'),
-            'event_date_en'   => mb_substr($eventDateEn, 0, 50, 'UTF-8'),
+            'event_date_mr'   => mb_substr((string)($eventDateMr ?? ''), 0, 50, 'UTF-8'),
+            'event_date_en'   => $eventDateEn !== null ? mb_substr((string)$eventDateEn, 0, 50, 'UTF-8') : null,
             'is_upcoming'     => $isUpcoming,
-            'category'        => mb_substr($category, 0, 100, 'UTF-8'),
+            'category'        => mb_substr((string)($category ?? ''), 0, 100, 'UTF-8'),
             'summary_mr'      => $summaryMr,
             'summary_en'      => $summaryEn,
             'content_mr'      => $contentMr,
@@ -144,5 +237,22 @@ return [
             'display_order'   => $dispOrd,
             'published'       => $pub,
         ];
+    },
+    'afterUpdate' => function (PDO $db, array $updated, array $payload, array $existing): array {
+        $annId = $updated['id'];
+        if (isset($payload['photos']) || isset($payload['images'])) {
+            $photos = $payload['photos'] ?? ($payload['images'] ?? []);
+            if (is_array($photos)) {
+                saveAnnouncementPhotos($db, $annId, $photos);
+            }
+        }
+        $photoStmt = $db->prepare("SELECT id, announcement_id, image_url, caption_mr, caption_en, display_order FROM announcement_photos WHERE announcement_id = :id ORDER BY display_order ASC, id ASC");
+        $photoStmt->execute([':id' => $annId]);
+        $updated['photos'] = $photoStmt->fetchAll(PDO::FETCH_ASSOC);
+        return $updated;
+    },
+    'beforeDelete' => function (PDO $db, string $id): void {
+        $delPhoto = $db->prepare("DELETE FROM announcement_photos WHERE announcement_id = :id");
+        $delPhoto->execute([':id' => $id]);
     },
 ];

@@ -63,7 +63,7 @@ export const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative overflow-hidden min-h-[clamp(620px,calc(100svh-148px),820px)] flex flex-col justify-end"
+      className="relative overflow-hidden min-h-[540px] sm:min-h-[600px] lg:min-h-[clamp(620px,calc(100svh-148px),820px)] flex flex-col justify-end"
       aria-label="मुख्य परिचय"
     >
       {/* Cinematic rural Maharashtra village background image */}
@@ -87,7 +87,7 @@ export const HeroSection: React.FC = () => {
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex flex-wrap items-center gap-2 sm:gap-3 px-4 py-1.5 rounded-full text-xs font-semibold text-white bg-[#071D43]/70 border border-white/20 shadow-lg backdrop-blur-md"
+              className="inline-flex flex-wrap items-center gap-2 sm:gap-3 px-4 py-1.5 rounded-full text-xs font-semibold text-white bg-[#102B46]/85 border border-white/20 shadow-md backdrop-blur-sm"
             >
               {badgeSegments.map((segment, idx) => (
                 <React.Fragment key={idx}>
@@ -104,12 +104,12 @@ export const HeroSection: React.FC = () => {
               initial={reducedMotion ? false : { opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.08 }}
-              className="text-balance text-[26px] xs:text-3xl sm:text-4xl md:text-5xl lg:text-[48px] font-serif font-extrabold text-white tracking-normal leading-[1.2] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              className="text-balance text-[26px] sm:text-4xl md:text-5xl lg:text-[48px] font-serif font-extrabold text-white tracking-normal leading-[1.2] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
             >
               <span className="block">{heroTitleLine1}</span>
               <span className="block mt-1.5">{heroTitleLine2}</span>
-              <span className="inline-flex flex-wrap items-center gap-2 mt-3">
-                <span className="inline-block px-4 py-1 rounded-xl bg-gradient-to-r from-[#E52E3D] to-[#D92030] text-white shadow-md text-2xl sm:text-3xl md:text-4xl">
+              <span className="inline-flex flex-wrap items-center gap-2.5 mt-3">
+                <span className="inline-block px-3.5 py-0.5 rounded-md bg-[#D92F43] text-white shadow-sm text-2xl sm:text-3xl md:text-4xl">
                   {lang === 'mr' ? 'एकत्रितपणे' : 'Together'}
                 </span>
                 <span className="text-white/95 text-xl sm:text-2xl md:text-3xl font-medium">
@@ -122,23 +122,23 @@ export const HeroSection: React.FC = () => {
               {heroTagline}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5 pt-1">
               <button
                 onClick={() => {
                   setCurrentRoute('work');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="relative inline-flex items-center gap-2.5 px-7 py-3.5 bg-white text-[#071D43] text-sm sm:text-[15px] font-bold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer group overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="relative inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 bg-white hover:bg-[#F8F5EC] text-[#123D35] border border-white/90 text-sm sm:text-[15px] font-bold rounded-lg shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer group overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <span>{lang === 'mr' ? 'आमचे कार्य पाहा' : 'View Our Work'}</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+                <ArrowRight className="w-4 h-4 text-[#123D35] group-hover:translate-x-1 transition-transform" />
               </button>
               <button
                 onClick={() => {
                   setCurrentRoute('about');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#E52E3D]/95 hover:bg-[#C92033] text-white border border-white/20 text-sm sm:text-[15px] font-bold rounded-xl shadow-md cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 bg-[#D92F43] hover:bg-[#B82233] text-white border border-[#D92F43] hover:border-[#B82233] text-sm sm:text-[15px] font-bold rounded-lg shadow-md transition-colors duration-200 cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <FileText className="w-4 h-4" />
                 <span>{lang === 'mr' ? 'संस्थेविषयी सविस्तर माहिती' : 'About the Sanstha'}</span>
@@ -152,22 +152,21 @@ export const HeroSection: React.FC = () => {
               initial={reducedMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15 }}
-              className="bg-white/95 backdrop-blur-md p-4 sm:p-5 rounded-2xl shadow-xl border border-white/80 max-w-[360px] w-full"
+              className="bg-white/96 backdrop-blur-sm p-4 sm:p-5 rounded-xl shadow-[0_14px_34px_-10px_rgba(16,43,70,0.22)] border border-[#E6DFCE] max-w-[360px] w-full"
             >
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#EBF3FA] flex items-center justify-center shrink-0">
-                  <Quote className="w-4 h-4 text-[#0868C9]" />
+                <div className="w-8 h-8 rounded-lg bg-[#123D35]/[0.08] flex items-center justify-center shrink-0">
+                  <Quote className="w-4 h-4 text-[#123D35]" />
                 </div>
                 <div>
-                  <p className="font-serif font-bold text-xs sm:text-[13px] text-[#071D43] leading-snug">
+                  <p className="font-serif font-bold text-xs sm:text-[13px] text-[#123D35] leading-snug">
                     {lang === 'mr'
                       ? '“॥ सेवा परमो धर्मः • ग्रामविकास हाच उज्ज्वल भविष्याचा पाया ॥”'
                       : '“Service is Supreme Duty • Rural Development is the Foundation of a Bright Future”'}
                   </p>
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className="w-5 h-[2.5px] bg-[#E52E3D] rounded-full" />
-                    <span className="w-3 h-[2.5px] bg-[#0868C9] rounded-full" />
-                    <span className="text-[10px] text-slate-500 font-medium">
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="w-6 h-[2px] bg-[#C69A43] rounded-full" />
+                    <span className="text-[11px] text-[#64748B] font-medium">
                       {lang === 'mr' ? 'संस्थेचे ब्रीदवाक्य' : 'Institutional Motto'}
                     </span>
                   </div>
@@ -189,12 +188,12 @@ export const HeroSection: React.FC = () => {
                   initial={reducedMotion ? false : { opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.12 + index * 0.08 }}
-                  whileHover={reducedMotion ? undefined : { y: -6, rotateX: 4 }}
+                  whileHover={reducedMotion ? undefined : { y: -3 }}
                   onClick={() => {
                     setCurrentRoute(pillar.route);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="group text-left rounded-2xl bg-white/92 backdrop-blur-md border border-white/80 shadow-[0_14px_32px_rgba(7,29,67,0.10)] p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-1 hover:border-[#0868C9]/30 hover:shadow-[0_20px_44px_rgba(7,29,67,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0868C9]"
+                  className="group text-left rounded-xl bg-white/95 backdrop-blur-sm border border-white/90 shadow-[0_12px_28px_rgba(16,43,70,0.10)] p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#123D35]/30 hover:shadow-[0_18px_38px_rgba(16,43,70,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#123D35]"
                   aria-label={`${lang === 'mr' ? pillar.titleMr : pillar.titleEn}`}
                 >
                   <div className="flex items-center justify-between gap-3 mb-3">

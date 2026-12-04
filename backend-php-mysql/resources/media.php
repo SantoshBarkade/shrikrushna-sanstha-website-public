@@ -27,31 +27,24 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 ORDER BY created_at DESC, id DESC
             ")->fetchAll(PDO::FETCH_ASSOC);
 
-            foreach ($mRows as &$m) {
-                $m['id'] = (int)$m['id'];
-                $m['file_size_bytes'] = (int)$m['file_size_bytes'];
-                if ($m['uploaded_by'] !== null) {
-                    $m['uploaded_by'] = (int)$m['uploaded_by'];
-                }
+            if (!empty($mRows)) {
+                $refsById = MediaHelper::scanBatch($db, $mRows);
+                foreach ($mRows as &$m) {
+                    $m['id'] = (int)$m['id'];
+                    $m['file_size_bytes'] = (int)$m['file_size_bytes'];
+                    if ($m['uploaded_by'] !== null) {
+                        $m['uploaded_by'] = (int)$m['uploaded_by'];
+                    }
 
-                $scanResult = MediaHelper::scan($db, (string)($m['file_name'] ?? ''), (string)($m['file_path'] ?? ''));
-                if (!$scanResult->isComplete()) {
-                    error_log("Media inventory listing aborted: reference scan incomplete for media ID {$m['id']} (source: {$scanResult->getFailedSource()})");
-                    Response::error(
-                        'मीडिया फाइल्स आणि त्यांचे संदर्भ तपासताना त्रुटी आली. (Failed to verify media references.)',
-                        503,
-                        ['error_code' => 'MEDIA_SCAN_UNAVAILABLE']
-                    );
+                    $refs = $refsById[$m['id']] ?? [];
+                    $m['references'] = $refs;
+                    $m['reference_count'] = count($refs);
+                    $m['is_referenced'] = count($refs) > 0;
                 }
-
-                $refs = $scanResult->getReferences();
-                $m['references'] = $refs;
-                $m['reference_count'] = count($refs);
-                $m['is_referenced'] = count($refs) > 0;
+                unset($m);
             }
-            unset($m);
 
-            Response::success($mRows, null, 200, ['data' => $mRows]);
+            Response::success($mRows, null, 200);
         } catch (MediaScanException $e) {
             error_log("Media inventory scan exception: [{$e->getFailedSource()}] " . $e->getMessage());
             Response::error('Failed to verify media references.', 503, ['error_code' => 'MEDIA_SCAN_UNAVAILABLE']);
@@ -186,10 +179,10 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
 
             $targetRel = (string)($existing['file_path'] ?? '');
             $uploadsRoot = __DIR__ . '/../uploads';
-            $fullPhysical = __DIR__ . '/../../' . ltrim($targetRel, '/');
+            $fullPhysical = MediaHelper::resolvePhysicalPath($targetRel, $uploadsRoot);
 
             if (MediaHelper::isPathWithinUploads($fullPhysical, $uploadsRoot)) {
-                $fileUnlinked = @$unlinker(realpath($fullPhysical));
+                $fileUnlinked = (bool)@$unlinker(realpath($fullPhysical));
             }
 
             Response::success(null, 'मीडिया फाइल यशस्वीरीत्या हटवली. (Media file deleted successfully.)', 200, [
@@ -208,6 +201,151 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
         } catch (PDOException $e) {
             error_log("Media deletion failed: " . $e->getMessage());
             Response::error('Failed to delete media.', 500);
+        }
+    }
+
+    if ($method === 'POST' && (($query['action'] ?? ($payload['action'] ?? '')) === 'bulk_delete_unused')) {
+        $mode = trim((string)($payload['mode'] ?? 'selected'));
+        if (!in_array($mode, ['selected', 'all_unused'], true)) {
+            Response::error('Invalid bulk delete mode. Expected selected or all_unused.', 400);
+        }
+
+        $requestedIds = [];
+        if ($mode === 'selected') {
+            $rawIds = $payload['ids'] ?? [];
+            if (!is_array($rawIds)) {
+                Response::error('ids must be an array.', 400);
+            }
+            foreach ($rawIds as $rawId) {
+                $intId = (int)$rawId;
+                if ($intId > 0) {
+                    $requestedIds[] = $intId;
+                }
+            }
+            $requestedIds = array_values(array_unique($requestedIds));
+            if (empty($requestedIds)) {
+                Response::error('कृपया हटवण्यासाठी किमान एक अप्रयुक्त फाइल निवडा. (Please select at least one unused file to delete.)', 400);
+            }
+            if (count($requestedIds) > 500) {
+                Response::error('एका वेळी कमाल ५०० फाइल्स हटवता येतील. (Maximum 500 files per bulk delete request.)', 400);
+            }
+        }
+
+        try {
+            if ($mode === 'all_unused') {
+                $rows = $db->query("SELECT * FROM media_files ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $placeholders = implode(',', array_fill(0, count($requestedIds), '?'));
+                $stmt = $db->prepare("SELECT * FROM media_files WHERE id IN ({$placeholders}) ORDER BY id ASC");
+                $stmt->execute($requestedIds);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
+
+            // Phase 1: Fail-closed batch verification across ALL candidate rows BEFORE touching DB or disk (17 queries total)
+            $verifiedUnused = [];
+            $skippedInUse = [];
+            $failed = [];
+            $foundIds = [];
+            $scanMap = !empty($rows) ? MediaHelper::scanBatch($db, $rows) : [];
+
+            foreach ($rows as $row) {
+                $id = (int)$row['id'];
+                $foundIds[$id] = true;
+                $fileName = (string)($row['file_name'] ?? '');
+                $filePath = (string)($row['file_path'] ?? '');
+                $refs = $scanMap[$id] ?? [];
+
+                if (!empty($refs)) {
+                    $skippedInUse[] = [
+                        'id'         => $id,
+                        'file_name'  => $fileName,
+                        'file_path'  => $filePath,
+                        'references' => $refs,
+                    ];
+                } else {
+                    $verifiedUnused[] = $row;
+                }
+            }
+
+            if ($mode === 'selected') {
+                foreach ($requestedIds as $reqId) {
+                    if (!isset($foundIds[$reqId])) {
+                        $failed[] = [
+                            'id'        => $reqId,
+                            'file_name' => '',
+                            'error'     => 'Media record not found.',
+                        ];
+                    }
+                }
+            }
+
+            // Phase 2: Delete verified unused files from disk (within uploads/) and DB
+            $deletedIds = [];
+            $filesUnlinked = 0;
+            $unlinker = $fileUnlinker ?? 'unlink';
+            $uploadsRoot = __DIR__ . '/../uploads';
+            $delStmt = $db->prepare("DELETE FROM media_files WHERE id = ?");
+
+            foreach ($verifiedUnused as $row) {
+                $id = (int)$row['id'];
+                $fileName = (string)($row['file_name'] ?? '');
+                $targetRel = (string)($row['file_path'] ?? '');
+                $fullPhysical = MediaHelper::resolvePhysicalPath($targetRel, $uploadsRoot);
+
+                $unlinkedThis = false;
+                if (file_exists($fullPhysical)) {
+                    if (!MediaHelper::isPathWithinUploads($fullPhysical, $uploadsRoot)) {
+                        $failed[] = [
+                            'id'        => $id,
+                            'file_name' => $fileName,
+                            'error'     => 'Unsafe file path outside uploads directory.',
+                        ];
+                        continue;
+                    }
+                    $resolvedReal = realpath($fullPhysical);
+                    $unlinkedThis = $resolvedReal !== false ? (bool)@$unlinker($resolvedReal) : false;
+                    if (!$unlinkedThis) {
+                        $failed[] = [
+                            'id'        => $id,
+                            'file_name' => $fileName,
+                            'error'     => 'Failed to delete physical file from disk.',
+                        ];
+                        continue;
+                    }
+                    $filesUnlinked++;
+                }
+
+                $delStmt->execute([$id]);
+                $deletedIds[] = $id;
+            }
+
+            $deletedCount = count($deletedIds);
+            $skippedCount = count($skippedInUse);
+            $failedCount = count($failed);
+
+            Response::success(
+                [
+                    'deleted_count'           => $deletedCount,
+                    'deleted_ids'             => $deletedIds,
+                    'files_deleted_from_disk' => $filesUnlinked,
+                    'skipped_in_use_count'    => $skippedCount,
+                    'skipped_in_use'          => $skippedInUse,
+                    'failed_count'            => $failedCount,
+                    'failed'                  => $failed,
+                ],
+                "{$deletedCount} अप्रयुक्त फाइल हटवल्या. ({$deletedCount} unused file(s) deleted.)",
+                200
+            );
+        } catch (MediaScanException $e) {
+            error_log("Bulk media deletion scan exception: [{$e->getFailedSource()}] " . $e->getMessage());
+            Response::error(
+                'मीडिया संदर्भ तपासणी उपलब्ध नसल्याने फाइल्स हटवता आल्या नाहीत. (Media reference check is currently unavailable.)',
+                503,
+                ['error_code' => 'MEDIA_SCAN_UNAVAILABLE']
+            );
+        } catch (PDOException $e) {
+            error_log("Bulk media deletion failed: " . $e->getMessage());
+            Response::error('Failed to bulk delete unused media.', 500);
         }
     }
 

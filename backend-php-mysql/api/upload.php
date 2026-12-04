@@ -7,7 +7,7 @@
  * - Requires active, unrevoked administrative Bearer token
  * - Shutdown handler prevents silent fatal OOM or execution termination
  * - post_max_size overflow detection returns HTTP 413
- * - Extension and magic bytes verification (JPEG, JFIF, PNG, WebP, PDF)
+ * - Extension and magic bytes verification (JPEG, JFIF, PNG, WebP, GIF, PDF)
  * - 40 Megapixel limit before heavy image decoding
  * - Isolated storage with cryptographically safe randomized filenames
  * - Persistent server-relative URL returned for database storage
@@ -135,13 +135,16 @@ if (UploadHelper::checkPostMaxSizeExceeded()) {
     ]);
 }
 
-// Delegate video upload requests to dedicated VideoUpload handler
+// Delegate video upload requests to dedicated VideoUpload handler (do not hijack cover images sent under image/images fields)
 $isVideoRequest = (
     ($_POST['type'] ?? '') === 'video' ||
     ($_GET['type'] ?? '') === 'video' ||
-    ($_POST['folder'] ?? '') === 'videos' ||
-    ($_GET['folder'] ?? '') === 'videos' ||
-    isset($_FILES['video'])
+    isset($_FILES['video']) ||
+    (
+        (($_POST['folder'] ?? '') === 'videos' || ($_GET['folder'] ?? '') === 'videos') &&
+        !isset($_FILES['image']) &&
+        !isset($_FILES['images'])
+    )
 );
 
 if ($isVideoRequest) {
@@ -266,9 +269,13 @@ foreach ($filesToProcess as $fileItem) {
                 (file_name, original_name, file_path, file_type, mime_type, file_size_bytes, uploaded_by)
                 VALUES (:fn, :orig, :fp, :ft, :mime, :size, :up)
             ");
+            $safeOrigName = mb_substr(basename((string)$res['original_name']), 0, 255, 'UTF-8');
+            if ($safeOrigName === '') {
+                $safeOrigName = $res['filename'];
+            }
             $insMedia->execute([
                 ':fn'   => $res['filename'],
-                ':orig' => $res['original_name'],
+                ':orig' => $safeOrigName,
                 ':fp'   => $res['url'],
                 ':ft'   => $fileType,
                 ':mime' => $mime,
@@ -276,11 +283,18 @@ foreach ($filesToProcess as $fileItem) {
                 ':up'   => $admin['id'] ?? null
             ]);
             $res['media_id'] = (int)$db->lastInsertId();
+            $uploadedResults[] = $res;
         } catch (PDOException $e) {
             error_log("Failed to register upload in media_files: " . $e->getMessage());
+            @unlink($targetDir . DIRECTORY_SEPARATOR . $res['filename']);
+            $failedResults[] = [
+                'success'       => false,
+                'status'        => 500,
+                'code'          => 'DB_REGISTER_ERROR',
+                'error'         => 'मीडिया लायब्ररीमध्ये नोंद करण्यात त्रुटी आली. (Failed to register uploaded file in media library.)',
+                'original_name' => $res['original_name'],
+            ];
         }
-
-        $uploadedResults[] = $res;
     } else {
         $failedResults[] = $res;
     }

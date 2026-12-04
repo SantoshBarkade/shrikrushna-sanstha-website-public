@@ -5,10 +5,18 @@ import { InitiativesForm } from './InitiativesForm';
 import { InitiativesList } from './InitiativesList';
 import { useConfirm } from '../shared/useConfirm';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { applyCoverUrlInput, resolveCoverImageForSave } from '../shared/coverImageState';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface InitiativesTabProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast }) => {
@@ -28,6 +36,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
   const [initDesc, setInitDesc] = useState('');
   const [initDescEn, setInitDescEn] = useState('');
   const [initImageUrl, setInitImageUrl] = useState('');
+  const [isInitCoverCleared, setIsInitCoverCleared] = useState(false);
   const [initExtraImages, setInitExtraImages] = useState<string[]>([]);
   const [initExtraUrlInput, setInitExtraUrlInput] = useState('');
   const [initTags, setInitTags] = useState('');
@@ -56,6 +65,9 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
   const [isSavingInit, setIsSavingInit] = useState(false);
   const [isDeletingInitId, setIsDeletingInitId] = useState<string | null>(null);
   const [isTogglingPublishInitId, setIsTogglingPublishInitId] = useState<string | null>(null);
+  const [initErrors, setInitErrors] = useState<
+    FieldErrorMap<'title' | 'summary' | 'coverUrl' | 'extraUrls' | 'displayOrder'>
+  >({});
 
   const resetInitForm = () => {
     setEditingInitId(null);
@@ -71,6 +83,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
     setInitDesc('');
     setInitDescEn('');
     setInitImageUrl('');
+    setIsInitCoverCleared(false);
     setInitExtraImages([]);
     setInitExtraUrlInput('');
     setInitTags('');
@@ -78,6 +91,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
     setInitPublished(true);
     setInitFeatured(false);
     setInitRelatedReportId('');
+    setInitErrors({});
   };
 
   const isInitDirty = (): boolean => {
@@ -138,6 +152,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
     setInitDesc(item.description || '');
     setInitDescEn(item.descriptionEn || '');
     setInitImageUrl(item.imageUrl || '');
+    setIsInitCoverCleared(false);
     setInitExtraImages(item.images || []);
     setInitExtraUrlInput('');
     setInitTags(Array.isArray(item.tags) ? item.tags.join(', ') : '');
@@ -145,6 +160,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
     setInitPublished(item.published !== false);
     setInitFeatured(Boolean(item.featured));
     setInitRelatedReportId(item.relatedReportId || '');
+    setInitErrors({});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -156,35 +172,66 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
     resetInitForm();
   };
 
+  const handleInitImageUrlChange = (nextUrl: string) => {
+    const next = applyCoverUrlInput(nextUrl, isInitCoverCleared);
+    setInitImageUrl(next.url);
+    setIsInitCoverCleared(next.cleared);
+  };
+
+  const handleClearInitCover = () => {
+    setInitImageUrl('');
+    setIsInitCoverCleared(true);
+  };
+
   const handleSaveInitiative = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingInit) return;
 
-    if (!initTitle.trim()) {
-      showToast(lang === 'mr' ? 'कृपया उपक्रमाचे नाव प्रविष्ट करा.' : 'Please enter initiative title.');
-      return;
-    }
-    if (!initSummary.trim()) {
-      showToast(lang === 'mr' ? 'कृपया संक्षिप्त माहिती प्रविष्ट करा.' : 'Please enter short summary.');
-      return;
-    }
+    const coverTrimmed = initImageUrl.trim();
+    const invalidExtra = initExtraImages.find((u) =>
+      Boolean(validateImageSourceUrl(u, lang, { maxLength: 500, labelMr: 'अतिरिक्त फोटो लिंक', labelEn: 'Additional photo URL' }))
+    );
 
-    if (initImageUrl.trim() && (!initImageUrl.trim().startsWith('https://') || initImageUrl.trim().length > 500)) {
-      showToast(
-        lang === 'mr'
-          ? 'कव्हर फोटोसाठी कृपया वैध HTTPS लिंक टाका (कमाल ५०० अक्षरे).'
-          : 'Please enter a valid HTTPS URL for cover image (max 500 characters).'
-      );
+    const nextErrors: FieldErrorMap<'title' | 'summary' | 'coverUrl' | 'extraUrls' | 'displayOrder'> = {
+      title: validateRequiredText(initTitle, lang, 'उपक्रमाचे नाव (मराठी)', 'Initiative Title (Marathi)', 255) || undefined,
+      summary: validateRequiredText(initSummary, lang, 'संक्षिप्त माहिती (मराठी)', 'Short Summary (Marathi)') || undefined,
+      coverUrl:
+        validateImageSourceUrl(coverTrimmed, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+      extraUrls: invalidExtra
+        ? validateImageSourceUrl(invalidExtra, lang, {
+            maxLength: 500,
+            labelMr: 'अतिरिक्त फोटो लिंक',
+            labelEn: 'Additional photo URL',
+          }) || undefined
+        : undefined,
+      displayOrder:
+        validateNonNegativeInt(initDisplayOrder, lang, 'प्रदर्शन क्रम', 'Display Order') || undefined,
+    };
+
+    setInitErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
       return;
     }
 
     const existing = editingInitId ? state.initiatives.find((i) => i.id === editingInitId) : null;
 
     const cover =
-      initImageUrl.trim() ||
-      initExtraImages[0] ||
-      existing?.imageUrl ||
-      'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80';
+      resolveCoverImageForSave({
+        coverUrl: coverTrimmed,
+        isCleared: isInitCoverCleared,
+        isEditing: Boolean(editingInitId),
+        existingCoverUrl: existing?.imageUrl,
+        emptyClearedValue: '',
+        emptyUntouchedValue: '',
+        createClearedValue: '',
+      }) ?? '';
 
     const parsedTags = initTags.trim()
       ? initTags.split(',').map((s) => s.trim()).filter(Boolean)
@@ -219,7 +266,7 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
           showToast(lang === 'mr' ? 'उपक्रम माहिती अद्ययावत केली!' : 'Initiative updated successfully!');
           resetInitForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'उपक्रम अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update initiative.'));
+          showToast(res.error || (lang === 'mr' ? 'उपक्रम अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update initiative.'), 'error');
         }
       } else {
         const res = await addInitiative(payload);
@@ -227,11 +274,11 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
           showToast(lang === 'mr' ? 'नवीन उपक्रम यशस्वीरित्या जतन केला!' : 'Initiative created successfully!');
           resetInitForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'उपक्रम जतन करण्यात त्रुटी आली.' : 'Failed to save initiative.'));
+          showToast(res.error || (lang === 'mr' ? 'उपक्रम जतन करण्यात त्रुटी आली.' : 'Failed to save initiative.'), 'error');
         }
       }
     } catch (err: any) {
-      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'));
+      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'), 'error');
     } finally {
       setIsSavingInit(false);
     }
@@ -293,8 +340,12 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
         onCancelEdit={handleCancelEditInit}
         onSubmit={handleSaveInitiative}
         isSaving={isSavingInit}
+        fieldErrors={initErrors}
         initTitle={initTitle}
-        setInitTitle={setInitTitle}
+        setInitTitle={(v) => {
+          setInitTitle(v);
+          if (initErrors.title) setInitErrors((prev) => ({ ...prev, title: undefined }));
+        }}
         initTitleEn={initTitleEn}
         setInitTitleEn={setInitTitleEn}
         initCategory={initCategory}
@@ -306,7 +357,10 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
         initLocationEn={initLocationEn}
         setInitLocationEn={setInitLocationEn}
         initSummary={initSummary}
-        setInitSummary={setInitSummary}
+        setInitSummary={(v) => {
+          setInitSummary(v);
+          if (initErrors.summary) setInitErrors((prev) => ({ ...prev, summary: undefined }));
+        }}
         initSummaryEn={initSummaryEn}
         setInitSummaryEn={setInitSummaryEn}
         initDesc={initDesc}
@@ -314,7 +368,11 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
         initDescEn={initDescEn}
         setInitDescEn={setInitDescEn}
         initImageUrl={initImageUrl}
-        setInitImageUrl={setInitImageUrl}
+        setInitImageUrl={(v) => {
+          handleInitImageUrlChange(v);
+          if (initErrors.coverUrl) setInitErrors((prev) => ({ ...prev, coverUrl: undefined }));
+        }}
+        onClearCover={handleClearInitCover}
         initExtraImages={initExtraImages}
         setInitExtraImages={setInitExtraImages}
         initExtraUrlInput={initExtraUrlInput}
@@ -322,13 +380,17 @@ export const InitiativesTab: React.FC<InitiativesTabProps> = ({ lang, showToast 
         initTags={initTags}
         setInitTags={setInitTags}
         initDisplayOrder={initDisplayOrder}
-        setInitDisplayOrder={setInitDisplayOrder}
+        setInitDisplayOrder={(v) => {
+          setInitDisplayOrder(v);
+          if (initErrors.displayOrder) setInitErrors((prev) => ({ ...prev, displayOrder: undefined }));
+        }}
         initPublished={initPublished}
         setInitPublished={setInitPublished}
         initFeatured={initFeatured}
         setInitFeatured={setInitFeatured}
         initRelatedReportId={initRelatedReportId}
         setInitRelatedReportId={setInitRelatedReportId}
+        showToast={showToast}
       />
 
       <InitiativesList

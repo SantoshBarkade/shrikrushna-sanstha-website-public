@@ -4,6 +4,10 @@ import { ApiClient } from '../../api';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { MultiFileUploadQueue, FileQueueItem } from '../shared/MultiFileUploadQueue';
+import { UploadQueueCoordinator, executeUploadQueue } from '../shared/uploadQueue';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { validateImageSourceUrl } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface EventsPhotosFieldProps {
   lang: 'mr' | 'en';
@@ -17,7 +21,8 @@ export interface EventsPhotosFieldProps {
   setEventPhotoUploadProgress: (val: number) => void;
   eventPhotoUploadError: string | null;
   setEventPhotoUploadError: (val: string | null) => void;
-  showToast: (msg: string) => void;
+  fieldError?: string | null;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
@@ -28,78 +33,48 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
   setEventExtraUrlInput,
   isUploadingEventPhoto,
   setIsUploadingEventPhoto,
+  fieldError,
   showToast,
 }) => {
   const [queueItems, setQueueItems] = useState<FileQueueItem[]>([]);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const [urlInputError, setUrlInputError] = useState<string | null>(null);
+  const queueCoordinatorRef = useRef(new UploadQueueCoordinator());
 
   const processQueue = async (currentQueue: FileQueueItem[]) => {
-    abortControllerRef.current = new AbortController();
-    const signal = abortControllerRef.current.signal;
-    setIsUploadingEventPhoto(true);
-
-    for (const item of currentQueue) {
-      if (item.status !== 'waiting') continue;
-      if (signal.aborted) break;
-
-      setQueueItems((prev) =>
-        prev.map((it) => (it.id === item.id ? { ...it, status: 'uploading', progress: 5 } : it))
-      );
-
-      try {
-        const res = await ApiClient.uploadImage(
-          item.file,
-          (pct) => {
-            setQueueItems((prev) =>
-              prev.map((it) => (it.id === item.id ? { ...it, progress: pct } : it))
-            );
-          },
-          'events',
-          signal
-        );
-
-        if (res.url) {
-          setEventExtraImages((prev) => [...prev, res.url]);
-          setQueueItems((prev) =>
-            prev.map((it) =>
-              it.id === item.id ? { ...it, status: 'done', progress: 100, url: res.url } : it
-            )
-          );
-        }
-      } catch (err: unknown) {
-        if (signal.aborted) break;
-        const errMsg = formatUploadErrorMessage(err, lang);
-        setQueueItems((prev) =>
-          prev.map((it) => (it.id === item.id ? { ...it, status: 'failed', error: errMsg } : it))
-        );
-      }
-    }
-
-    setIsUploadingEventPhoto(false);
-    abortControllerRef.current = null;
+    await executeUploadQueue({
+      coordinator: queueCoordinatorRef.current,
+      items: currentQueue,
+      uploadFile: (file, onProgress, signal) =>
+        ApiClient.uploadImage(file, onProgress, 'events', signal),
+      formatError: (err) => formatUploadErrorMessage(err, lang),
+      onRunningChange: setIsUploadingEventPhoto,
+      onQueueUpdate: setQueueItems,
+      onItemSuccess: (_item, res) => {
+        setEventExtraImages((prev) => [...prev, res.url]);
+      },
+    });
   };
 
   const handleRetryItem = (id: string) => {
+    if (queueCoordinatorRef.current.isRunning()) return;
     const updated = queueItems.map((it) =>
       it.id === id ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
     );
     setQueueItems(updated);
-    processQueue(updated);
+    void processQueue(updated);
   };
 
   const handleRetryAllFailed = () => {
+    if (queueCoordinatorRef.current.isRunning()) return;
     const updated = queueItems.map((it) =>
       it.status === 'failed' ? { ...it, status: 'waiting' as const, progress: 0, error: undefined } : it
     );
     setQueueItems(updated);
-    processQueue(updated);
+    void processQueue(updated);
   };
 
   const handleCancelUpload = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    queueCoordinatorRef.current.cancelRun();
     setIsUploadingEventPhoto(false);
     setQueueItems((prev) =>
       prev.map((it) =>
@@ -108,7 +83,7 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
           : it
       )
     );
-    showToast(lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.');
+    showToast(lang === 'mr' ? 'अपलोड रद्द केले.' : 'Upload cancelled.', 'error');
   };
 
   return (
@@ -130,22 +105,43 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
           <input
             type="text"
             value={eventExtraUrlInput}
-            onChange={(e) => setEventExtraUrlInput(e.target.value)}
+            aria-invalid={Boolean(urlInputError || fieldError)}
+            onChange={(e) => {
+              setEventExtraUrlInput(e.target.value);
+              if (urlInputError) setUrlInputError(null);
+            }}
             placeholder={
               lang === 'mr'
-                ? 'छायाचित्राची वेब लिंक टाका...'
-                : 'Enter photo image link...'
+                ? 'छायाचित्राची वेब लिंक टाका (https://...)'
+                : 'Enter photo image link (https://...)'
             }
-            className="flex-1 px-3 py-2 text-xs bg-white border border-[#D8CEBE] rounded-xl focus:outline-hidden focus:border-[#244A3A]"
+            className={`flex-1 px-3 py-2 text-xs bg-white border rounded-xl focus:outline-hidden ${
+              urlInputError || fieldError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
           <button
             type="button"
             onClick={() => {
-              if (eventExtraUrlInput.trim()) {
-                setEventExtraImages((prev) => [...prev, eventExtraUrlInput.trim()]);
-                setEventExtraUrlInput('');
-                showToast(lang === 'mr' ? 'फोटो जोडला!' : 'Photo added!');
+              const trimmed = eventExtraUrlInput.trim();
+              if (!trimmed) {
+                setUrlInputError(
+                  lang === 'mr' ? 'कृपया फोटोची वैध लिंक प्रविष्ट करा.' : 'Please enter a valid photo URL.'
+                );
+                return;
               }
+              const err = validateImageSourceUrl(trimmed, lang, {
+                maxLength: 500,
+                labelMr: 'फोटो लिंक',
+                labelEn: 'Photo URL',
+              });
+              if (err) {
+                setUrlInputError(err);
+                return;
+              }
+              setUrlInputError(null);
+              setEventExtraImages((prev) => [...prev, trimmed]);
+              setEventExtraUrlInput('');
+              showToast(lang === 'mr' ? 'फोटो जोडला!' : 'Photo added!');
             }}
             className="px-4 py-2 bg-[#244A3A] hover:bg-[#183328] text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
@@ -175,10 +171,22 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
             className="hidden"
             disabled={isUploadingEventPhoto}
             onChange={(e) => {
+              if (queueCoordinatorRef.current.isRunning()) return;
               const files = e.target.files;
               if (!files || files.length === 0) return;
-              const fileList = Array.from(files).slice(0, 20);
-              const newItems: FileQueueItem[] = fileList.map((f, i) => ({
+              const allFiles = Array.from(files);
+              if (allFiles.length > 20) {
+                showToast(
+                  lang === 'mr'
+                    ? 'एका वेळी कमाल २० फोटो निवडता येतील.'
+                    : 'Maximum 20 photos can be selected at a time.',
+                  'error'
+                );
+                e.target.value = '';
+                return;
+              }
+              queueCoordinatorRef.current.clearCompleted();
+              const newItems: FileQueueItem[] = allFiles.map((f, i) => ({
                 id: `${Date.now()}-${i}-${f.name}`,
                 file: f,
                 name: f.name,
@@ -187,12 +195,15 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
                 progress: 0,
               }));
               setQueueItems(newItems);
-              processQueue(newItems);
+              void processQueue(newItems);
               e.target.value = '';
             }}
           />
         </label>
       </div>
+
+      {/* Events Photos Error / Input Help */}
+      <InlineFieldError message={urlInputError || fieldError} />
 
       {/* Per-File Upload Queue Status List */}
       <MultiFileUploadQueue
@@ -214,7 +225,7 @@ export const EventsPhotosField: React.FC<EventsPhotosFieldProps> = ({
               className="relative group rounded-xl overflow-hidden border border-[#D8CEBE] bg-white aspect-square shadow-2xs"
             >
               <img
-                src={imgUrl}
+                src={resolveMediaUrl(imgUrl)}
                 alt={`Event image ${idx + 1}`}
                 className="w-full h-full object-cover"
                 onError={(e) => {

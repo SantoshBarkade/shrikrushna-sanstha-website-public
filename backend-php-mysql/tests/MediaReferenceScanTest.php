@@ -18,6 +18,12 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=UTF-8');
+    exit('Access Denied: Tests can only be executed via CLI.');
+}
+
 require_once __DIR__ . '/../src/MediaHelper.php';
 
 // -----------------------------------------------------------------------------
@@ -533,6 +539,7 @@ function createTestDatabase(?string $filePath = null): PDO {
         CREATE TABLE reports (id TEXT PRIMARY KEY, title_mr TEXT, pdf_url TEXT, cover_image_url TEXT, file_path TEXT);
         CREATE TABLE page_sections (id TEXT PRIMARY KEY, title_mr TEXT, image_url TEXT);
         CREATE TABLE announcements (id TEXT PRIMARY KEY, title_mr TEXT, cover_image_url TEXT);
+        CREATE TABLE announcement_photos (id TEXT PRIMARY KEY, caption_mr TEXT, image_url TEXT);
         CREATE TABLE government_schemes (id TEXT PRIMARY KEY, title_mr TEXT, cover_image_url TEXT);
         CREATE TABLE videos (id TEXT PRIMARY KEY, title_mr TEXT, video_url TEXT, thumbnail_url TEXT);
         CREATE TABLE site_settings (key_name TEXT PRIMARY KEY, value_mr TEXT, value_en TEXT, description TEXT);
@@ -1889,6 +1896,58 @@ $runner->runTest('F13: Secure Child-Process Pipe Credential Transfer (STDIN pipe
         if ($infiniteScript && file_exists($infiniteScript)) {
             @unlink($infiniteScript);
         }
+    }
+});
+
+// -----------------------------------------------------------------------------
+// F14. Bulk Delete Unused & announcement_photos Protection
+// -----------------------------------------------------------------------------
+
+$runner->runTest('F14: Bulk delete unused deletes unreferenced files and preserves announcement_photos references', function () {
+    $uniqueId = bin2hex(random_bytes(6));
+    $tempDbPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "p0_01_f10_{$uniqueId}.sqlite";
+    $uploadsDir = realpath(__DIR__ . '/../uploads');
+    $unusedFile = "p0_01_f10_unused_{$uniqueId}.jpg";
+    $annPhotoFile = "p0_01_f10_ann_{$uniqueId}.jpg";
+    $unusedPhys = $uploadsDir . DIRECTORY_SEPARATOR . $unusedFile;
+    $annPhys = $uploadsDir . DIRECTORY_SEPARATOR . $annPhotoFile;
+
+    try {
+        $db = createTestDatabase($tempDbPath);
+        file_put_contents($unusedPhys, 'UNUSED_IMG');
+        file_put_contents($annPhys, 'ANN_PHOTO_IMG');
+
+        $relUnused = '/backend-php-mysql/uploads/' . $unusedFile;
+        $relAnn = '/backend-php-mysql/uploads/' . $annPhotoFile;
+
+        $db->exec("INSERT INTO media_files (id, file_name, original_name, file_path) VALUES (701, '{$unusedFile}', 'u.jpg', '{$relUnused}')");
+        $db->exec("INSERT INTO media_files (id, file_name, original_name, file_path) VALUES (702, '{$annPhotoFile}', 'a.jpg', '{$relAnn}')");
+        $db->exec("INSERT INTO announcement_photos (id, caption_mr, image_url) VALUES ('1', 'बातमी स्लाईड', '{$relAnn}')");
+        unset($db);
+
+        // Even if client passes BOTH 701 and 702 in selected mode, 702 must be skipped because it is referenced in announcement_photos
+        $res = runMediaEndpointSubprocess(
+            $tempDbPath,
+            'POST',
+            ['mode' => 'selected', 'ids' => [701, 702]],
+            ['action' => 'bulk_delete_unused']
+        );
+
+        assertTrue($res['json'] !== null, "Output must be valid JSON: {$res['raw']}");
+        assertStrict($res['json']['success'], true, 'Bulk delete should succeed');
+        assertStrict($res['json']['data']['deleted_count'], 1, 'Only 1 unreferenced file should be deleted');
+        assertStrict($res['json']['data']['skipped_in_use_count'], 1, 'Referenced file in announcement_photos must be skipped');
+        assertFalse(file_exists($unusedPhys), 'Unreferenced physical file must be deleted from disk');
+        assertTrue(file_exists($annPhys), 'Referenced announcement_photos file must remain on disk');
+
+        $verifyDb = new PDO("sqlite:{$tempDbPath}");
+        assertTrue($verifyDb->query("SELECT * FROM media_files WHERE id = 701")->fetch() === false, 'Deleted row 701 should be absent');
+        assertTrue($verifyDb->query("SELECT * FROM media_files WHERE id = 702")->fetch() !== false, 'Protected row 702 must still exist');
+        unset($verifyDb);
+    } finally {
+        if (file_exists($tempDbPath)) @unlink($tempDbPath);
+        if (file_exists($unusedPhys)) @unlink($unusedPhys);
+        if (file_exists($annPhys)) @unlink($annPhys);
     }
 });
 

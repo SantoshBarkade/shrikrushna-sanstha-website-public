@@ -3,6 +3,7 @@ import { Loader2, Upload, AlertCircle } from 'lucide-react';
 import { ApiClient } from '../../api';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface EventsCoverFieldProps {
   lang: 'mr' | 'en';
@@ -14,7 +15,7 @@ interface EventsCoverFieldProps {
   setEventCoverUploadProgress: (progress: number) => void;
   eventCoverUploadError: string | null;
   setEventCoverUploadError: (error: string | null) => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const EventsCoverField: React.FC<EventsCoverFieldProps> = ({
@@ -36,7 +37,7 @@ export const EventsCoverField: React.FC<EventsCoverFieldProps> = ({
           {lang === 'mr' ? 'मुख्य कव्हर फोटो (Cover Photo)' : 'Main Cover Photo'}
         </label>
         <span className="text-[11px] text-[#55635B]">
-          {lang === 'mr' ? 'JPG, PNG, WebP (कमाल ५ MB)' : 'JPG, PNG, WebP (Max 5 MB)'}
+          {lang === 'mr' ? 'JPG, PNG, WebP, GIF (कमाल ५ MB)' : 'JPG, PNG, WebP, GIF (Max 5 MB)'}
         </span>
       </div>
 
@@ -83,8 +84,10 @@ export const EventsCoverField: React.FC<EventsCoverFieldProps> = ({
               setEventCoverUploadProgress(15);
               setEventCoverUploadError(null);
               try {
-                const res = await ApiClient.uploadImage(file, (pct) =>
-                  setEventCoverUploadProgress(pct)
+                const res = await ApiClient.uploadImage(
+                  file,
+                  (pct) => setEventCoverUploadProgress(pct),
+                  'events'
                 );
                 if (res.url) {
                   setEventCoverUrl(res.url);
@@ -104,7 +107,7 @@ export const EventsCoverField: React.FC<EventsCoverFieldProps> = ({
               } catch (err: unknown) {
                 const errMsg = formatUploadErrorMessage(err, lang);
                 setEventCoverUploadError(errMsg);
-                showToast(errMsg);
+                showToast(errMsg, 'error');
               } finally {
                 setIsUploadingEventCover(false);
                 e.target.value = '';
@@ -149,7 +152,7 @@ export const EventsCoverField: React.FC<EventsCoverFieldProps> = ({
       {eventCoverUrl && (
         <div className="mt-2 flex items-center gap-3 p-2 bg-[#FAF8F3] rounded-xl border border-[#D8CEBE]">
           <img
-            src={eventCoverUrl}
+            src={resolveMediaUrl(eventCoverUrl)}
             alt="Cover Preview"
             className="w-16 h-12 object-cover rounded-lg border border-[#D8CEBE]"
             onError={(e) => {

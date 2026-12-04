@@ -29,6 +29,7 @@ export * from './officials.ts';
 export * from './reports.ts';
 export * from './albums-gallery.ts';
 export * from './upload.ts';
+export * from './uploadDiagnostics.ts';
 export * from './settings-contact.ts';
 export * from './pages-sections.ts';
 export * from './media.ts';
@@ -119,4 +120,5 @@ export class ApiClient {
   public static getMediaFiles = media.getMediaFiles;
   public static updateMediaFile = media.updateMediaFile;
   public static deleteMediaFile = media.deleteMediaFile;
+  public static bulkDeleteUnusedMedia = media.bulkDeleteUnusedMedia;
 }

@@ -1,3 +1,6 @@
+import { API_BASE } from '../api/client.ts';
+import { getMediaBaseUrl } from './mediaUrl.ts';
+
 /**
  * YouTube & Direct Video URL Parser, Thumbnail Resolver & Embed/Validation Utilities
  * Supports standard watch URLs, youtu.be short links, embeds, YouTube shorts, and direct MP4/WebM/MOV/M4V files.
@@ -136,12 +139,21 @@ export function getYouTubeEmbedUrl(url?: string | null, autoplay = false): strin
   }`;
 }
 
-export function resolveVideoUrl(url?: string | null): string {
+export function resolveVideoUrl(
+  url?: string | null,
+  apiBase: string = API_BASE,
+  explicitMediaBase?: string
+): string {
   if (!url) return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (isUploadedVideoPath(trimmed)) {
-    return trimmed.replace(/^.*(?:\/)?(?:backend-php-mysql\/)?uploads\/videos\//i, '/backend-php-mysql/uploads/videos/');
+    const canonicalPath = trimmed.replace(
+      /^.*(?:\/)?(?:backend-php-mysql\/)?uploads\/videos\//i,
+      '/backend-php-mysql/uploads/videos/'
+    );
+    const mediaBase = getMediaBaseUrl(apiBase, explicitMediaBase);
+    return mediaBase ? `${mediaBase}${canonicalPath}` : canonicalPath;
   }
   return trimmed;
 }

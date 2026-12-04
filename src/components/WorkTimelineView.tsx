@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { getCategoryLabel } from '../utils/i18n';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Calendar,
   ArrowRight,
@@ -155,7 +156,7 @@ export const WorkTimelineView: React.FC = () => {
                       <div className="md:col-span-4 overflow-hidden rounded-xl h-44 sm:h-48 border border-slate-200 bg-slate-100">
                         {act.imageUrl ? (
                           <img
-                            src={act.imageUrl}
+                            src={resolveMediaUrl(act.imageUrl)}
                             alt={title}
                             width={480}
                             height={320}

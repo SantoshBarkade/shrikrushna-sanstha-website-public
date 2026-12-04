@@ -18,6 +18,7 @@ return [
     ],
     'order_by' => 'display_order ASC, created_at DESC',
     'published_column' => 'published',
+    'public_where' => '(gallery_photos.album_id IS NULL OR EXISTS (SELECT 1 FROM gallery_albums ga WHERE ga.id = gallery_photos.album_id AND ga.published = 1))',
     'delete_returns_id' => true,
     'filter_params' => [
         'album_id' => 'album_id'
@@ -175,9 +176,20 @@ return [
             : $existing['alt_text_en'];
         $cat     = isset($payload['category']) ? trim((string)$payload['category']) : $existing['category'];
         $year    = isset($payload['year']) ? (int)$payload['year'] : (int)$existing['year'];
+        if ($year < 1990 || $year > 2100) {
+            Response::error('कृपया १९९० ते २१०० दरम्यानचे वैध वर्ष प्रविष्ट करा. (Year must be between 1990 and 2100.)', 400);
+        }
         $feat    = isset($payload['featured_on_home']) ? ((bool)$payload['featured_on_home'] ? 1 : 0) : (isset($payload['featuredOnHome']) ? ((bool)$payload['featuredOnHome'] ? 1 : 0) : (int)$existing['featured_on_home']);
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? $existing['display_order']);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub     = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
+
+        if (empty($titleMr)) {
+            Response::error('छायाचित्र शीर्षक (मराठी) आवश्यक आहे. (Photo title in Marathi is required.)', 400);
+        }
 
         return [
             'album_id'         => !empty($albumId) ? $albumId : null,

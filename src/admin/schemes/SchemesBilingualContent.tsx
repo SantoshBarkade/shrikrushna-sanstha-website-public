@@ -4,6 +4,7 @@ import { BilingualTextField } from '../shared/BilingualTextField';
 
 interface SchemesBilingualContentProps {
   lang: 'mr' | 'en';
+  summaryError?: string | null;
   schemeSummary: string;
   setSchemeSummary: (val: string) => void;
   schemeSummaryEn: string;
@@ -24,6 +25,7 @@ interface SchemesBilingualContentProps {
 
 export const SchemesBilingualContent: React.FC<SchemesBilingualContentProps> = ({
   lang,
+  summaryError,
   schemeSummary,
   setSchemeSummary,
   schemeSummaryEn,
@@ -53,6 +55,7 @@ export const SchemesBilingualContent: React.FC<SchemesBilingualContentProps> = (
         onChangeEn={setSchemeSummaryEn}
         placeholderMr="योजनेची संक्षिप्त माहिती..."
         placeholderEn="Summary in English..."
+        errorMr={summaryError}
         requiredMr
         multiline
         rows={2}

@@ -1,5 +1,27 @@
 import { API_BASE, getStoredToken, triggerAuthFailure } from './client.ts';
-import { prepareImageForUpload } from '../admin/shared/imagePrep.ts';
+import {
+  createUploadDiagnosticsSession,
+  type UploadDiagnosticMetadata,
+} from './uploadDiagnostics.ts';
+import {
+  prepareImageForUpload,
+  validateUploadFileBeforeRequest,
+  validatePreparedUploadSize,
+  type UploadFormatMode,
+} from '../admin/shared/imagePrep.ts';
+
+export type UploadErrorWithMeta = Error & { status?: number; code?: string };
+
+function createUploadError(message: string, status?: number, code?: string): UploadErrorWithMeta {
+  const err = new Error(message) as UploadErrorWithMeta;
+  if (typeof status === 'number') {
+    err.status = status;
+  }
+  if (typeof code === 'string' && code) {
+    err.code = code;
+  }
+  return err;
+}
 
 export interface VideoUploadResult {
   url: string;
@@ -25,23 +47,35 @@ export interface MultiImageResult {
   originalName?: string;
 }
 
-function parseAndValidateUploadResponse(
-  rawText: string,
-  status: number
-): Record<string, unknown> & { url: string; filename?: string; size?: number; fileType?: string; media_id?: number } {
-  let data: Record<string, unknown> | null = null;
+function parseJsonSafely(rawText: string): Record<string, unknown> | null {
+  if (!rawText || !rawText.trim()) {
+    return null;
+  }
   try {
-    data = JSON.parse(rawText || '{}');
+    return JSON.parse(rawText);
   } catch {
     const jsonStart = rawText.indexOf('{');
     const jsonEnd = rawText.lastIndexOf('}');
     if (jsonStart !== -1 && jsonEnd > jsonStart) {
-      try { data = JSON.parse(rawText.substring(jsonStart, jsonEnd + 1)); } catch { data = null; }
+      try {
+        return JSON.parse(rawText.substring(jsonStart, jsonEnd + 1));
+      } catch {
+        return null;
+      }
     }
   }
+  return null;
+}
+
+function parseAndValidateUploadResponse(
+  rawText: string,
+  status: number
+): Record<string, unknown> & { url: string; filename?: string; size?: number; fileType?: string; media_id?: number } {
+  const data = parseJsonSafely(rawText);
 
   if (!data || typeof data !== 'object') {
-    throw new Error(`Server response error (HTTP ${status})`);
+    const fallbackCode = status >= 500 ? 'SERVER_ERROR' : 'INVALID_SERVER_RESPONSE';
+    throw createUploadError(`Server response error (HTTP ${status})`, status, fallbackCode);
   }
 
   if (status >= 200 && status < 300 && (data.success || data.status === 'success')) {
@@ -51,27 +85,28 @@ function parseAndValidateUploadResponse(
     if (typeof uploadedUrl === 'string' && uploadedUrl.trim().length > 0) {
       return { ...data, url: uploadedUrl.trim() };
     }
-    throw new Error('सर्व्हरकडून फोटोची फाइल लिंक प्राप्त झाली नाही. (Upload response missing file path.)');
+    throw createUploadError(
+      'सर्व्हरकडून फोटोची फाइल लिंक प्राप्त झाली नाही. (Upload response missing file path.)',
+      502,
+      'MISSING_FILE_PATH'
+    );
   }
 
   if (status === 401 || status === 403) triggerAuthFailure();
-  throw new Error(typeof data.message === 'string' ? data.message : `Upload failed (HTTP ${status})`);
+  const serverMsg =
+    typeof data.message === 'string' && data.message.trim().length > 0
+      ? data.message
+      : `Upload failed (HTTP ${status})`;
+  const serverCode = typeof data.code === 'string' ? data.code : undefined;
+  throw createUploadError(serverMsg, status, serverCode);
 }
 
 function parseMultiUploadResponse(rawText: string, status: number, defaultFiles: File[]): MultiImageResult[] {
-  let data: Record<string, unknown> | null = null;
-  try {
-    data = JSON.parse(rawText || '{}');
-  } catch {
-    const s = rawText.indexOf('{');
-    const e = rawText.lastIndexOf('}');
-    if (s !== -1 && e > s) {
-      try { data = JSON.parse(rawText.substring(s, e + 1)); } catch { data = null; }
-    }
-  }
+  const data = parseJsonSafely(rawText);
 
   if (!data || typeof data !== 'object') {
-    throw new Error(`Server response error (HTTP ${status})`);
+    const fallbackCode = status >= 500 ? 'SERVER_ERROR' : 'INVALID_SERVER_RESPONSE';
+    throw createUploadError(`Server response error (HTTP ${status})`, status, fallbackCode);
   }
 
   if (status >= 200 && status < 300 && (data.success || data.status === 'success')) {
@@ -93,23 +128,189 @@ function parseMultiUploadResponse(rawText: string, status: number, defaultFiles:
         originalName: defaultFiles[0]?.name || '',
       }];
     }
-    throw new Error('सर्व्हरकडून फोटोची फाइल लिंक प्राप्त झाली नाही.');
+    throw createUploadError('सर्व्हरकडून फोटोची फाइल लिंक प्राप्त झाली नाही.', 502, 'MISSING_FILE_PATH');
   }
 
   if (status === 401 || status === 403) triggerAuthFailure();
-  throw new Error(typeof data.message === 'string' ? data.message : `Upload failed (HTTP ${status})`);
+  const serverMsg =
+    typeof data.message === 'string' && data.message.trim().length > 0
+      ? data.message
+      : `Upload failed (HTTP ${status})`;
+  const serverCode = typeof data.code === 'string' ? data.code : undefined;
+  throw createUploadError(serverMsg, status, serverCode);
 }
 
-function shouldRetryUpload(err: unknown, status?: number): boolean {
-  if (status) {
-    if (status === 408 || status === 429 || status >= 500) return true;
-    if (status >= 400 && status < 500) return false;
+export function shouldRetryUpload(err: unknown, status?: number): boolean {
+  const errCode =
+    typeof (err as UploadErrorWithMeta | null)?.code === 'string'
+      ? (err as UploadErrorWithMeta).code
+      : undefined;
+  if (
+    errCode === 'MISSING_FILE_PATH' ||
+    errCode === 'INVALID_SERVER_RESPONSE' ||
+    errCode === 'UPLOAD_ABORTED' ||
+    errCode === 'NETWORK_TIMEOUT'
+  ) {
+    return false;
   }
-  const msg = err instanceof Error ? err.message : String(err || '');
-  return !(msg.includes('aborted') || msg.includes('रद्द') || msg.includes('लॉगिन आवश्यक') || msg.includes('Server response error'));
+
+  const errStatus =
+    typeof status === 'number' && status > 0
+      ? status
+      : typeof (err as UploadErrorWithMeta | null)?.status === 'number'
+      ? (err as UploadErrorWithMeta).status
+      : undefined;
+
+  if (!errStatus || errStatus < 400) {
+    return false;
+  }
+
+  // Without idempotency keys, do not auto-retry 408/502/504/500/timeouts where the server
+  // may already have received and stored the uploaded file; only retry explicit pre-storage
+  // backpressure or temporary unavailability (429/503).
+  return errStatus === 429 || errStatus === 503;
 }
 
 const waitMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+interface SendXhrUploadOptions<T> {
+  targetUrl: string;
+  token: string;
+  formData: FormData;
+  timeoutMs: number;
+  diagMeta: UploadDiagnosticMetadata;
+  onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
+  rejectOnSignalAbort?: boolean;
+  onStatusUpdate?: (status: number) => void;
+  parseSuccess: (xhr: XMLHttpRequest) => T;
+}
+
+function sendXhrUpload<T>(opts: SendXhrUploadOptions<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const diag = createUploadDiagnosticsSession(opts.diagMeta);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', opts.targetUrl, true);
+    xhr.setRequestHeader('Authorization', `Bearer ${opts.token}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.timeout = opts.timeoutMs;
+
+    const cleanup = () => {
+      if (opts.signal) opts.signal.removeEventListener('abort', onAbort);
+    };
+
+    const onAbort = () => {
+      xhr.abort();
+      if (opts.rejectOnSignalAbort) {
+        cleanup();
+        const abortErr = createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
+        diag.logFailure('onabort', xhr, abortErr);
+        reject(abortErr);
+      }
+    };
+
+    if (opts.signal) {
+      if (opts.rejectOnSignalAbort && opts.signal.aborted) {
+        xhr.abort();
+        const abortErr = createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
+        diag.logFailure('onabort', xhr, abortErr);
+        reject(abortErr);
+        return;
+      }
+      opts.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    if (xhr.upload) {
+      xhr.upload.onprogress = (e) => {
+        diag.logProgress(xhr, e);
+        if (e.lengthComputable && opts.onProgress) {
+          opts.onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      cleanup();
+      opts.onStatusUpdate?.(xhr.status);
+      try {
+        const result = opts.parseSuccess(xhr);
+        diag.logLoadSuccess(xhr);
+        resolve(result);
+      } catch (err: unknown) {
+        diag.logFailure('onload', xhr, err);
+        reject(err);
+      }
+    };
+
+    xhr.onerror = () => {
+      cleanup();
+      const errStatus = xhr.status || 0;
+      opts.onStatusUpdate?.(errStatus);
+      const err = createUploadError('Network error during file upload.', errStatus, 'NETWORK_TIMEOUT');
+      diag.logFailure('onerror', xhr, err);
+      reject(err);
+    };
+
+    xhr.onabort = () => {
+      cleanup();
+      const err = createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
+      diag.logFailure('onabort', xhr, err);
+      reject(err);
+    };
+
+    xhr.ontimeout = () => {
+      cleanup();
+      opts.onStatusUpdate?.(408);
+      const err = createUploadError('Upload timed out.', 408, 'NETWORK_TIMEOUT');
+      diag.logFailure('ontimeout', xhr, err);
+      reject(err);
+    };
+
+    diag.logStart(xhr);
+    xhr.send(opts.formData);
+  });
+}
+
+async function fetchWithUploadTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<Response> {
+  if (externalSignal?.aborted) {
+    throw createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timerId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => {
+    controller.abort();
+  };
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    if (timedOut) {
+      throw createUploadError('Upload timed out.', 408, 'NETWORK_TIMEOUT');
+    }
+    if (externalSignal?.aborted) {
+      throw createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timerId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}
 
 export async function uploadImage(
   file: File,
@@ -120,18 +321,24 @@ export async function uploadImage(
   const token = getStoredToken();
   if (!token) {
     triggerAuthFailure();
-    throw new Error('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)');
+    throw createUploadError('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)', 401, 'AUTH_REQUIRED');
   }
 
+  const uploadMode: UploadFormatMode =
+    folder === 'reports' || folder === 'schemes' || folder === 'general' ? 'image-or-pdf' : 'image';
+  await validateUploadFileBeforeRequest(file, uploadMode);
+
   const processedFile = await prepareImageForUpload(file);
+  validatePreparedUploadSize(processedFile, uploadMode);
+
   const targetUrl = `${API_BASE}/upload.php`;
-  const timeoutMs = Math.max(60000, 60000 + Math.ceil(processedFile.size / (1024 * 1024)) * 15000);
-  const backoffDelays = [1000, 3000];
+  const timeoutMs = Math.max(60000, 60000 + Math.ceil((processedFile.size || 0) / (1024 * 1024)) * 15000);
+  const backoffDelays = [800];
   let lastError: unknown = null;
   let lastStatus = 0;
 
-  for (let attempt = 0; attempt <= 2; attempt++) {
-    if (signal?.aborted) throw new Error('Upload aborted.');
+  for (let attempt = 0; attempt <= 1; attempt++) {
+    if (signal?.aborted) throw createUploadError('Upload aborted.', 0, 'UPLOAD_ABORTED');
 
     try {
       const formData = new FormData();
@@ -139,44 +346,51 @@ export async function uploadImage(
       formData.append('folder', folder);
 
       if (typeof XMLHttpRequest !== 'undefined' && onProgress) {
-        return await new Promise<UploadImageResult>((resolve, reject) => {
-          const xhr = new XMLHttpRequest();
-          xhr.open('POST', targetUrl, true);
-          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-          xhr.setRequestHeader('Accept', 'application/json');
-          xhr.timeout = timeoutMs;
-
-          if (signal) signal.addEventListener('abort', () => xhr.abort());
-          xhr.upload.onprogress = (e) => {
-            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-          };
-          xhr.onload = () => {
-            lastStatus = xhr.status;
-            try {
-              const validated = parseAndValidateUploadResponse(xhr.responseText, xhr.status);
-              resolve({
-                url: validated.url,
-                filename: typeof validated.filename === 'string' ? validated.filename : processedFile.name,
-                size: typeof validated.size === 'number' ? validated.size : processedFile.size,
-                width: typeof validated.width === 'number' ? validated.width : undefined,
-                height: typeof validated.height === 'number' ? validated.height : undefined,
-                media_id: typeof validated.media_id === 'number' ? validated.media_id : undefined,
-              });
-            } catch (err) { reject(err); }
-          };
-          xhr.onerror = () => { lastStatus = xhr.status; reject(new Error('Network error during file upload.')); };
-          xhr.onabort = () => reject(new Error('Upload aborted.'));
-          xhr.ontimeout = () => { lastStatus = 408; reject(new Error('Upload timed out.')); };
-          xhr.send(formData);
+        return await sendXhrUpload<UploadImageResult>({
+          targetUrl,
+          token,
+          formData,
+          timeoutMs,
+          onProgress,
+          signal,
+          onStatusUpdate: (s) => {
+            lastStatus = s;
+          },
+          diagMeta: {
+            fileName: processedFile.name || file.name || 'unknown',
+            fileSize: processedFile.size || 0,
+            mimeType: processedFile.type || file.type || 'unknown',
+            destination: folder,
+            endpoint: targetUrl,
+            attempt,
+            timeoutMs,
+            rawFileSize: file.size || 0,
+            wasPreprocessed: processedFile !== file,
+          },
+          parseSuccess: (xhr) => {
+            const validated = parseAndValidateUploadResponse(xhr.responseText, xhr.status);
+            return {
+              url: validated.url,
+              filename: typeof validated.filename === 'string' ? validated.filename : processedFile.name,
+              size: typeof validated.size === 'number' ? validated.size : processedFile.size,
+              width: typeof validated.width === 'number' ? validated.width : undefined,
+              height: typeof validated.height === 'number' ? validated.height : undefined,
+              media_id: typeof validated.media_id === 'number' ? validated.media_id : undefined,
+            };
+          },
         });
       }
 
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        body: formData,
-        signal,
-      });
+      const response = await fetchWithUploadTimeout(
+        targetUrl,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          body: formData,
+        },
+        timeoutMs,
+        signal
+      );
 
       lastStatus = response.status;
       const rawText = await response.text();
@@ -191,7 +405,11 @@ export async function uploadImage(
       };
     } catch (err: unknown) {
       lastError = err;
-      if (attempt < 2 && shouldRetryUpload(err, lastStatus) && !signal?.aborted) {
+      const errStatus =
+        typeof (err as UploadErrorWithMeta | null)?.status === 'number'
+          ? (err as UploadErrorWithMeta).status
+          : lastStatus;
+      if (attempt < 1 && shouldRetryUpload(err, errStatus) && !signal?.aborted) {
         await waitMs(backoffDelays[attempt]);
         continue;
       }
@@ -199,7 +417,7 @@ export async function uploadImage(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error(String(lastError || 'Upload failed'));
+  throw lastError instanceof Error ? lastError : createUploadError(String(lastError || 'Upload failed'));
 }
 
 export async function uploadVideo(
@@ -210,7 +428,7 @@ export async function uploadVideo(
   const token = getStoredToken();
   if (!token) {
     triggerAuthFailure();
-    throw new Error('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)');
+    throw createUploadError('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)', 401, 'AUTH_REQUIRED');
   }
 
   const formData = new FormData();
@@ -219,49 +437,48 @@ export async function uploadVideo(
   formData.append('folder', 'videos');
 
   const targetUrl = `${API_BASE}/upload.php?type=video`;
-  const timeoutMs = Math.max(120000, 60000 + Math.ceil(file.size / (1024 * 1024)) * 15000);
+  const timeoutMs = Math.max(120000, 60000 + Math.ceil((file.size || 0) / (1024 * 1024)) * 15000);
 
   if (typeof XMLHttpRequest !== 'undefined' && onProgress) {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', targetUrl, true);
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.setRequestHeader('Accept', 'application/json');
-      xhr.timeout = timeoutMs;
-
-      if (signal) {
-        if (signal.aborted) { xhr.abort(); reject(new Error('Upload aborted.')); return; }
-        signal.addEventListener('abort', () => { xhr.abort(); reject(new Error('Upload aborted.')); });
-      }
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onload = () => {
-        try {
-          const validated = parseAndValidateUploadResponse(xhr.responseText, xhr.status);
-          resolve({
-            url: validated.url,
-            filename: typeof validated.filename === 'string' ? validated.filename : file.name,
-            size: typeof validated.size === 'number' ? validated.size : file.size,
-            fileType: typeof validated.fileType === 'string' ? validated.fileType : 'video/mp4',
-            media_id: typeof validated.media_id === 'number' ? validated.media_id : undefined,
-          });
-        } catch (err: unknown) { reject(err); }
-      };
-      xhr.onerror = () => reject(new Error('Network error during file upload.'));
-      xhr.onabort = () => reject(new Error('Upload aborted.'));
-      xhr.ontimeout = () => reject(new Error('Upload timed out.'));
-      xhr.send(formData);
+    return sendXhrUpload<VideoUploadResult>({
+      targetUrl,
+      token,
+      formData,
+      timeoutMs,
+      onProgress,
+      signal,
+      rejectOnSignalAbort: true,
+      diagMeta: {
+        fileName: file.name || 'unknown',
+        fileSize: file.size || 0,
+        mimeType: file.type || 'unknown',
+        destination: 'videos',
+        endpoint: targetUrl,
+        timeoutMs,
+      },
+      parseSuccess: (xhr) => {
+        const validated = parseAndValidateUploadResponse(xhr.responseText, xhr.status);
+        return {
+          url: validated.url,
+          filename: typeof validated.filename === 'string' ? validated.filename : file.name,
+          size: typeof validated.size === 'number' ? validated.size : file.size,
+          fileType: typeof validated.fileType === 'string' ? validated.fileType : 'video/mp4',
+          media_id: typeof validated.media_id === 'number' ? validated.media_id : undefined,
+        };
+      },
     });
   }
 
-  const response = await fetch(targetUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    body: formData,
-    signal,
-  });
+  const response = await fetchWithUploadTimeout(
+    targetUrl,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      body: formData,
+    },
+    timeoutMs,
+    signal
+  );
 
   const rawText = await response.text();
   const validated = parseAndValidateUploadResponse(rawText, response.status);
@@ -282,17 +499,20 @@ export async function uploadGalleryImages(
   const token = getStoredToken();
   if (!token) {
     triggerAuthFailure();
-    throw new Error('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)');
+    throw createUploadError('प्रशासक लॉगिन आवश्यक आहे. (Administrator login is required.)', 401, 'AUTH_REQUIRED');
   }
 
   if (!files || files.length === 0) return [];
   if (files.length > 20) {
-    throw new Error('एकाच वेळी कमाल २० फाइल्स अपलोड करण्याची अनुमती आहे. (Maximum 20 files allowed per upload request.)');
+    throw createUploadError('एकाच वेळी कमाल २० फाइल्स अपलोड करण्याची अनुमती आहे. (Maximum 20 files allowed per upload request.)', 400, 'MAX_FILES_EXCEEDED');
   }
 
   const processedFiles: File[] = [];
   for (const f of files) {
-    processedFiles.push(await prepareImageForUpload(f));
+    await validateUploadFileBeforeRequest(f, 'image');
+    const prepared = await prepareImageForUpload(f);
+    validatePreparedUploadSize(prepared, 'image');
+    processedFiles.push(prepared);
   }
 
   const formData = new FormData();
@@ -305,39 +525,38 @@ export async function uploadGalleryImages(
   const timeoutMs = Math.max(90000, 60000 + files.length * 10000);
 
   if (typeof XMLHttpRequest !== 'undefined' && onProgress) {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', targetUrl, true);
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.setRequestHeader('Accept', 'application/json');
-      xhr.timeout = timeoutMs;
-
-      if (signal) {
-        if (signal.aborted) { xhr.abort(); reject(new Error('Upload aborted.')); return; }
-        signal.addEventListener('abort', () => { xhr.abort(); reject(new Error('Upload aborted.')); });
-      }
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onload = () => {
-        try {
-          resolve(parseMultiUploadResponse(xhr.responseText, xhr.status, processedFiles));
-        } catch (err) { reject(err); }
-      };
-      xhr.onerror = () => reject(new Error('Network error during file upload.'));
-      xhr.onabort = () => reject(new Error('Upload aborted.'));
-      xhr.ontimeout = () => reject(new Error('Upload timed out.'));
-      xhr.send(formData);
+    return sendXhrUpload<MultiImageResult[]>({
+      targetUrl,
+      token,
+      formData,
+      timeoutMs,
+      onProgress,
+      signal,
+      rejectOnSignalAbort: true,
+      diagMeta: {
+        fileName: processedFiles.map((f) => f.name).join(', '),
+        fileSize: processedFiles.reduce((sum, f) => sum + (f.size || 0), 0),
+        mimeType: processedFiles.map((f) => f.type || 'unknown').join(', '),
+        destination: 'gallery',
+        endpoint: targetUrl,
+        timeoutMs,
+        rawFileSize: files.reduce((sum, f) => sum + (f.size || 0), 0),
+        wasPreprocessed: processedFiles.some((f, idx) => f !== files[idx]),
+      },
+      parseSuccess: (xhr) => parseMultiUploadResponse(xhr.responseText, xhr.status, processedFiles),
     });
   }
 
-  const response = await fetch(targetUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    body: formData,
-    signal,
-  });
+  const response = await fetchWithUploadTimeout(
+    targetUrl,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      body: formData,
+    },
+    timeoutMs,
+    signal
+  );
 
   const rawText = await response.text();
   return parseMultiUploadResponse(rawText, response.status, processedFiles);

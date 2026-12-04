@@ -2,6 +2,7 @@ import React, { useEffect, useCallback, useRef } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { getCategoryLabel } from '../utils/i18n';
 import { useFocusTrap } from '../utils/useFocusTrap';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import { X, ChevronLeft, ChevronRight, Calendar, Tag, ExternalLink } from 'lucide-react';
 
 export const LightboxModal: React.FC = () => {
@@ -130,7 +131,7 @@ export const LightboxModal: React.FC = () => {
 
         <div className="max-h-[68vh] sm:max-h-[74vh] flex items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/60 shadow-2xl">
           <img
-            src={selectedGalleryImage.imageUrl}
+            src={resolveMediaUrl(selectedGalleryImage.imageUrl)}
             alt={title}
             width={1200}
             height={800}

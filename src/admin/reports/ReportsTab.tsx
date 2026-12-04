@@ -7,10 +7,18 @@ import { ReportsList } from './ReportsList';
 import { useConfirm } from '../shared/useConfirm';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateDateYmd,
+  validateImageSourceUrl,
+  validatePdfSourceUrl,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface ReportsTabProps {
   lang: 'mr' | 'en';
-  showToast: (message: string) => void;
+  showToast: (message: string, variant?: 'success' | 'error') => void;
 }
 
 export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
@@ -60,6 +68,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
   // ADM-10: Reports Filter State (Year & Category)
   const [reportYearFilter, setReportYearFilter] = useState<string>('all');
   const [reportCategoryFilter, setReportCategoryFilter] = useState<string>('all');
+  const [reportErrors, setReportErrors] = useState<
+    FieldErrorMap<'title' | 'period' | 'date' | 'summary' | 'pdfUrl' | 'coverUrl'>
+  >({});
 
   const resetReportForm = () => {
     setEditingReportId(null);
@@ -77,6 +88,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
     setRepCoverUrl('');
     setRepPdfUrl('');
     setRepPublished(true);
+    setReportErrors({});
   };
 
   const startEditReport = async (r: ReportItem) => {
@@ -113,6 +125,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
     setRepCoverUrl(r.coverImageUrl || '');
     setRepPdfUrl(r.pdfPlaceholderUrl === '#' ? '' : r.pdfPlaceholderUrl);
     setRepPublished(r.published !== false);
+    setReportErrors({});
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -149,12 +162,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      showToast(lang === 'mr' ? 'कृपया केवळ PDF फाइल निवडा.' : 'Please select a valid PDF file.');
+      showToast(lang === 'mr' ? 'कृपया केवळ PDF फाइल निवडा.' : 'Please select a valid PDF file.', 'error');
       return;
     }
 
     if (file.size > 15 * 1024 * 1024) {
-      showToast(lang === 'mr' ? 'PDF फाइल आकार १५MB पेक्षा जास्त असू शकत नाही.' : 'PDF file size must not exceed 15MB.');
+      showToast(lang === 'mr' ? 'PDF फाइल आकार १५MB पेक्षा जास्त असू शकत नाही.' : 'PDF file size must not exceed 15MB.', 'error');
       return;
     }
 
@@ -171,7 +184,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
       showToast(lang === 'mr' ? 'PDF दस्तऐवज यशस्वीरित्या अपलोड झाले!' : 'PDF document uploaded successfully!');
     } catch (err: unknown) {
       console.error('PDF upload error:', err);
-      showToast(formatUploadErrorMessage(err, lang));
+      showToast(formatUploadErrorMessage(err, lang), 'error');
     } finally {
       setIsUploadingPdf(false);
       setPdfUploadProgress(0);
@@ -181,8 +194,34 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
 
   const handleSaveReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!repTitle.trim() || !repPeriod.trim() || !repSummary.trim()) {
-      showToast(lang === 'mr' ? 'कृपया आवश्यक माहिती भरा.' : 'Please fill required fields.');
+    const pdfTrimmed = repPdfUrl.trim();
+    const pdfCheckValue = pdfTrimmed === '#' ? '' : pdfTrimmed;
+
+    const nextErrors: FieldErrorMap<'title' | 'period' | 'date' | 'summary' | 'pdfUrl' | 'coverUrl'> = {
+      title: validateRequiredText(repTitle, lang, 'अहवाल शीर्षक (मराठी)', 'Report Title (Marathi)', 255) || undefined,
+      period: validateRequiredText(repPeriod, lang, 'आर्थिक वर्ष / कालावधी (मराठी)', 'Period (Marathi)', 120) || undefined,
+      date: validateDateYmd(repDate, lang, { required: false, labelMr: 'अहवाल तारीख', labelEn: 'Report Date' }) || undefined,
+      summary: validateRequiredText(repSummary, lang, 'अहवाल गोषवारा (मराठी)', 'Report Summary (Marathi)') || undefined,
+      pdfUrl:
+        validatePdfSourceUrl(pdfCheckValue, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'PDF दस्तऐवज लिंक',
+          labelEn: 'PDF Document URL',
+        }) || undefined,
+      coverUrl:
+        validateImageSourceUrl(repCoverUrl, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+    };
+
+    setReportErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
       return;
     }
 
@@ -284,12 +323,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
           onCancelEdit={handleCancelEditReport}
           onSubmit={handleSaveReport}
           isSavingReport={isSavingReport}
+          fieldErrors={reportErrors}
           repTitle={repTitle}
-          setRepTitle={setRepTitle}
+          setRepTitle={(v) => {
+            setRepTitle(v);
+            if (reportErrors.title) setReportErrors((p) => ({ ...p, title: undefined }));
+          }}
           repTitleEn={repTitleEn}
           setRepTitleEn={setRepTitleEn}
           repPeriod={repPeriod}
-          setRepPeriod={setRepPeriod}
+          setRepPeriod={(v) => {
+            setRepPeriod(v);
+            if (reportErrors.period) setReportErrors((p) => ({ ...p, period: undefined }));
+          }}
           repPeriodEn={repPeriodEn}
           setRepPeriodEn={setRepPeriodEn}
           repCategory={repCategory}
@@ -297,15 +343,24 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ lang, showToast }) => {
           repCategoryEn={repCategoryEn}
           setRepCategoryEn={setRepCategoryEn}
           repDate={repDate}
-          setRepDate={setRepDate}
+          setRepDate={(v) => {
+            setRepDate(v);
+            if (reportErrors.date) setReportErrors((p) => ({ ...p, date: undefined }));
+          }}
           repFileSize={repFileSize}
           setRepFileSize={setRepFileSize}
           repSummary={repSummary}
-          setRepSummary={setRepSummary}
+          setRepSummary={(v) => {
+            setRepSummary(v);
+            if (reportErrors.summary) setReportErrors((p) => ({ ...p, summary: undefined }));
+          }}
           repSummaryEn={repSummaryEn}
           setRepSummaryEn={setRepSummaryEn}
           repPdfUrl={repPdfUrl}
-          setRepPdfUrl={setRepPdfUrl}
+          setRepPdfUrl={(v) => {
+            setRepPdfUrl(v);
+            if (reportErrors.pdfUrl) setReportErrors((p) => ({ ...p, pdfUrl: undefined }));
+          }}
           isUploadingPdf={isUploadingPdf}
           pdfUploadProgress={pdfUploadProgress}
           onPdfUpload={handlePdfUpload}

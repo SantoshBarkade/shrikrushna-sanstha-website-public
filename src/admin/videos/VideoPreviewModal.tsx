@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, ExternalLink, Loader2, AlertCircle } from 'lucide-react';
 import { VideoItem } from '../../types';
-import { isYouTubeUrl, isValidHttpUrl, getYouTubeEmbedUrl } from '../../utils/youtube';
+import { isYouTubeUrl, isValidHttpUrl, getYouTubeEmbedUrl, resolveVideoUrl } from '../../utils/youtube';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface VideoPreviewModalProps {
   previewVideo: VideoItem | null;
@@ -68,7 +69,8 @@ export const VideoPreviewModal: React.FC<VideoPreviewModalProps> = ({
             <>
               <video
                 key={previewVideo.videoUrl || previewVideo.id}
-                src={previewVideo.videoUrl}
+                src={resolveVideoUrl(previewVideo.videoUrl)}
+                poster={resolveMediaUrl(previewVideo.thumbnailUrl) || undefined}
                 controls
                 playsInline
                 preload="metadata"
@@ -107,17 +109,20 @@ export const VideoPreviewModal: React.FC<VideoPreviewModalProps> = ({
                         : 'The video stream may be unavailable, restricted, or in an unsupported format.'}
                     </p>
                   </div>
-                  {previewVideo.videoUrl && isValidHttpUrl(previewVideo.videoUrl) && (
-                    <a
-                      href={previewVideo.videoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#B58A4A] hover:bg-[#9E7438] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{lang === 'mr' ? 'थेट लिंक उघडा' : 'Open Video Link'}</span>
-                    </a>
-                  )}
+                  {(() => {
+                    const fallbackLink = resolveVideoUrl(previewVideo.videoUrl);
+                    return fallbackLink && isValidHttpUrl(fallbackLink) ? (
+                      <a
+                        href={fallbackLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#B58A4A] hover:bg-[#9E7438] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{lang === 'mr' ? 'थेट लिंक उघडा' : 'Open Video Link'}</span>
+                      </a>
+                    ) : null;
+                  })()}
                 </div>
               )}
             </>

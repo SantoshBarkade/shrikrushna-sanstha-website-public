@@ -3,6 +3,7 @@ import { Landmark, ExternalLink } from 'lucide-react';
 import { GovernmentSchemeItem } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface SchemesListProps {
   lang: 'mr' | 'en';
@@ -51,7 +52,7 @@ export const SchemesList: React.FC<SchemesListProps> = ({
               <div className="flex items-center gap-3 min-w-0">
                 {s.coverImageUrl && (
                   <img
-                    src={s.coverImageUrl}
+                    src={resolveMediaUrl(s.coverImageUrl)}
                     alt={s.title}
                     className="w-16 h-12 object-cover rounded-lg border border-[#D8CEBE] shrink-0"
                   />

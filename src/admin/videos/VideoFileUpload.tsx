@@ -9,6 +9,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { uploadVideo } from '../../api/upload';
+import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { VIDEO_INPUT_ACCEPT } from '../shared/constants';
 import {
   checkVideoFileType,
@@ -171,7 +172,7 @@ export const VideoFileUpload: React.FC<VideoFileUploadProps> = ({
       }
       setIsUploading(false);
       setUploadProgress(0);
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = formatUploadErrorMessage(err, lang);
       setErrorMessage(errMsg || (lang === 'mr' ? 'अपलोड अयशस्वी झाले.' : 'Upload failed.'));
     } finally {
       abortControllerRef.current = null;

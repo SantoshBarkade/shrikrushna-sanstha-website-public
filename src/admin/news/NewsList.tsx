@@ -6,6 +6,7 @@ import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
 import { AdminFilterPills } from '../shared/AdminFilterPills';
 import { useConfirm } from '../shared/useConfirm';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface NewsListProps {
   lang: 'mr' | 'en';
@@ -128,7 +129,7 @@ export const NewsList: React.FC<NewsListProps> = ({
               <div className="flex items-center gap-3 min-w-0">
                 {a.coverImageUrl && (
                   <img
-                    src={a.coverImageUrl}
+                    src={resolveMediaUrl(a.coverImageUrl)}
                     alt={a.title}
                     className="w-16 h-12 object-cover rounded-lg border border-[#D8CEBE] shrink-0"
                   />

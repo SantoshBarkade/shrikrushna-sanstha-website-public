@@ -4,6 +4,7 @@ import { InitiativeItem, ReportItem } from '../../types';
 import { getCategoryLabel } from '../../utils/i18n';
 import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface InitiativesListProps {
   lang: 'mr' | 'en';
@@ -55,7 +56,7 @@ export const InitiativesList: React.FC<InitiativesListProps> = ({
               <div className="flex items-center gap-3 min-w-0">
                 {item.imageUrl && (
                   <img
-                    src={item.imageUrl}
+                    src={resolveMediaUrl(item.imageUrl)}
                     alt={item.title}
                     className="w-16 h-12 object-cover rounded-lg border border-[#D8CEBE] shrink-0"
                   />

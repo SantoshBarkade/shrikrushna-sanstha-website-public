@@ -44,7 +44,7 @@ export const TRANSLATIONS = {
       reports: 'अहवाल',
       news: 'बातम्या व कार्यक्रम',
       contact: 'संपर्क',
-      admin: 'प्रशासकीय कक्ष',
+      admin: 'अ‍ॅडमिन',
     },
     hero: {
       eyebrow: 'ग्रामीण विकास, शिक्षण, कला व सामाजिक सक्षमीकरण',

@@ -27,10 +27,124 @@ if (PHP_SAPI !== 'cli') {
 function promptInput(string $prompt, string $default = ''): string {
     $display = $default !== '' ? "{$prompt} [{$default}]: " : "{$prompt}: ";
     echo $display;
-    $raw = (string)fgets(STDIN);
+    $raw = fgets(STDIN);
+    if ($raw === false) {
+        if ($default !== '') {
+            return $default;
+        }
+        fwrite(STDERR, "Aborted: End of input reached." . PHP_EOL);
+        exit(1);
+    }
     $clean = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
     $input = trim((string)$clean);
     return $input !== '' ? $input : $default;
+}
+
+function promptPasswordWithConfirmation(string $promptLabel = "Enter Password (min 12 chars, upper, lower, number/symbol)"): string {
+    while (true) {
+        $p1 = promptHiddenPassword($promptLabel);
+        $err = validatePasswordPolicy($p1);
+        if ($err !== null) {
+            echo "  [!] {$err}" . PHP_EOL;
+            if (feof(STDIN)) {
+                fwrite(STDERR, "Aborted: End of input reached." . PHP_EOL);
+                exit(1);
+            }
+            continue;
+        }
+
+        $p2 = promptHiddenPassword("Confirm Password");
+        if ($p1 !== $p2) {
+            echo "  [!] Passwords do not match. Please try again." . PHP_EOL;
+            if (feof(STDIN)) {
+                fwrite(STDERR, "Aborted: End of input reached." . PHP_EOL);
+                exit(1);
+            }
+            continue;
+        }
+
+        unset($p2);
+        return $p1;
+    }
+}
+
+function validateAdminUsername(string $username): ?string {
+    $trimmed = trim($username);
+    if ($trimmed === '') {
+        return "Username is required.";
+    }
+    if (strlen($trimmed) > 64) {
+        return "Username must not exceed 64 characters.";
+    }
+    if (!preg_match('/^[a-zA-Z0-9._-]+$/', $trimmed)) {
+        return "Username may only contain letters, numbers, dots (.), underscores (_), and hyphens (-).";
+    }
+    return null;
+}
+
+function validateAdminEmail(string $email): ?string {
+    $trimmed = trim($email);
+    if ($trimmed === '') {
+        return null;
+    }
+    if (mb_strlen($trimmed, 'UTF-8') > 150) {
+        return "Email must not exceed 150 characters.";
+    }
+    if (filter_var($trimmed, FILTER_VALIDATE_EMAIL) === false) {
+        return "Please enter a valid email address or leave blank.";
+    }
+    return null;
+}
+
+function escapeSqlStringLiteral(string $value): string {
+    return str_replace(['\\', "'"], ['\\\\', "''"], $value);
+}
+
+function buildOfflineAdminInsertSql(
+    string $username,
+    string $passwordHash,
+    string $fullName,
+    string $email,
+    string $role
+): string {
+    $escUser  = escapeSqlStringLiteral($username);
+    $escHash  = escapeSqlStringLiteral($passwordHash);
+    $escName  = escapeSqlStringLiteral($fullName);
+    $escRole  = escapeSqlStringLiteral($role);
+    $escEmail = $email !== '' ? "'" . escapeSqlStringLiteral($email) . "'" : "NULL";
+
+    return "INSERT INTO `admins` (`username`, `password_hash`, `full_name`, `email`, `role`, `created_at`, `updated_at`)" . PHP_EOL
+         . "VALUES ('{$escUser}', '{$escHash}', '{$escName}', {$escEmail}, '{$escRole}', NOW(), NOW());";
+}
+
+function promptValidatedUsername(string $promptText, string $default): string {
+    while (true) {
+        $candidate = trim(promptInput($promptText, $default));
+        $err = validateAdminUsername($candidate);
+        if ($err === null) {
+            return $candidate;
+        }
+        echo "  [!] {$err}" . PHP_EOL;
+        if (feof(STDIN)) {
+            fwrite(STDERR, "Aborted: End of input reached." . PHP_EOL);
+            exit(1);
+        }
+    }
+}
+
+function promptValidatedEmail(string $promptText): string {
+    while (true) {
+        $candidate = trim(promptInput($promptText, ""));
+        $err = validateAdminEmail($candidate);
+        if ($err === null) {
+            return $candidate;
+        }
+        echo "  [!] {$err}" . PHP_EOL;
+        if (feof(STDIN)) {
+            fwrite(STDERR, "Aborted: End of input reached." . PHP_EOL);
+            exit(1);
+        }
+    }
 }
 
 function promptHiddenPassword(string $prompt): string {
@@ -109,6 +223,7 @@ function validatePasswordPolicy(string $pwd): ?string {
     return null;
 }
 
+if (!defined('SET_ADMIN_PASSWORD_LIB_ONLY')) {
 $isPrintSqlMode = in_array('--print-sql', $argv, true);
 
 echo PHP_EOL;
@@ -128,42 +243,18 @@ if ($isPrintSqlMode) {
     echo "This mode generates an INSERT statement for phpMyAdmin or MySQL client." . PHP_EOL;
     echo "No database connection will be made." . PHP_EOL . PHP_EOL;
 
-    $username = promptInput("Admin Username", "admin");
-    $fullName = promptInput("Full Name", "श्रीमती सविता दिलीप निकम (Smt. Savita Dilip Nikam)");
-    $email = promptInput("Email Address (optional)", "");
-    $role = promptInput("Role", "Secretary / Super Admin");
+    $username = promptValidatedUsername("Admin Username", "admin");
+    $fullName = trim(promptInput("Full Name", "श्रीमती सविता दिलीप निकम (Smt. Savita Dilip Nikam)"));
+    $email    = promptValidatedEmail("Email Address (optional)");
+    $role     = trim(promptInput("Role", "Secretary / Super Admin"));
 
     echo PHP_EOL;
-    $password = '';
-    while (true) {
-        $p1 = promptHiddenPassword("Enter New Password (min 12 chars, upper, lower, number/symbol)");
-        $err = validatePasswordPolicy($p1);
-        if ($err !== null) {
-            echo "  [!] {$err}" . PHP_EOL;
-            continue;
-        }
-
-        $p2 = promptHiddenPassword("Confirm New Password");
-        if ($p1 !== $p2) {
-            echo "  [!] Passwords do not match. Please try again." . PHP_EOL;
-            continue;
-        }
-
-        $password = $p1;
-        unset($p1, $p2);
-        break;
-    }
-
+    $password = promptPasswordWithConfirmation("Enter New Password (min 12 chars, upper, lower, number/symbol)");
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     unset($password);
 
-    $escUser = str_replace("'", "''", $username);
-    $escName = str_replace("'", "''", $fullName);
-    $escRole = str_replace("'", "''", $role);
-    $escEmail = $email !== '' ? "'" . str_replace("'", "''", $email) . "'" : "NULL";
-
-    $sql = "INSERT INTO `admins` (`username`, `password_hash`, `full_name`, `email`, `role`, `created_at`, `updated_at`)" . PHP_EOL
-         . "VALUES ('{$escUser}', '{$passwordHash}', '{$escName}', {$escEmail}, '{$escRole}', NOW(), NOW());";
+    $sql = buildOfflineAdminInsertSql($username, $passwordHash, $fullName, $email, $role);
+    unset($passwordHash);
 
     echo PHP_EOL;
     echo "------------------------------------------------------------------------" . PHP_EOL;
@@ -210,7 +301,7 @@ if (strcasecmp($activeDb, $dbName) !== 0) {
     exit(1);
 }
 
-$username = promptInput("Admin Username to Create or Update", "chetan.nikam");
+$username = promptValidatedUsername("Admin Username to Create or Update", "chetan.nikam");
 
 $userStmt = $db->prepare("SELECT id, username, full_name, role FROM admins WHERE username = :username LIMIT 1");
 $userStmt->execute([':username' => $username]);
@@ -230,7 +321,7 @@ if (!$admin) {
     }
     $isNew = true;
     $fullName = promptInput("Enter Full Name", "श्रीमती सविता दिलीप निकम (Smt. Savita Dilip Nikam)");
-    $emailInput = promptInput("Enter Email Address (optional)", "");
+    $emailInput = promptValidatedEmail("Enter Email Address (optional)");
     $email = $emailInput !== '' ? $emailInput : null;
     $role = promptInput("Enter Role", "Secretary / Super Admin");
     echo PHP_EOL . "Ready to create Administrator: Username='{$username}', Name='{$fullName}', Role='{$role}'" . PHP_EOL . PHP_EOL;
@@ -238,25 +329,7 @@ if (!$admin) {
     echo "Found Administrator: ID={$admin['id']}, Name={$admin['full_name']}, Role={$admin['role']}" . PHP_EOL . PHP_EOL;
 }
 
-$password = '';
-while (true) {
-    $p1 = promptHiddenPassword("Enter Password (min 12 chars, upper, lower, number/symbol)");
-    $err = validatePasswordPolicy($p1);
-    if ($err !== null) {
-        echo "  [!] {$err}" . PHP_EOL;
-        continue;
-    }
-
-    $p2 = promptHiddenPassword("Confirm Password");
-    if ($p1 !== $p2) {
-        echo "  [!] Passwords do not match. Please try again." . PHP_EOL;
-        continue;
-    }
-
-    $password = $p1;
-    unset($p1, $p2);
-    break;
-}
+$password = promptPasswordWithConfirmation("Enter Password (min 12 chars, upper, lower, number/symbol)");
 
 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 unset($password);
@@ -323,4 +396,5 @@ try {
     unset($passwordHash);
     fwrite(STDERR, "Error updating password: " . $e->getMessage() . PHP_EOL);
     exit(1);
+}
 }

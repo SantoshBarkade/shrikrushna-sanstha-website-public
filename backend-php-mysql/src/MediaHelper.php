@@ -138,6 +138,7 @@ class MediaHelper {
         ['reports', 'file_path', 'id', 'title_mr'],
         ['page_sections', 'image_url', 'id', 'title_mr'],
         ['announcements', 'cover_image_url', 'id', 'title_mr'],
+        ['announcement_photos', 'image_url', 'id', 'caption_mr'],
         ['government_schemes', 'cover_image_url', 'id', 'title_mr'],
         ['videos', 'video_url', 'id', 'title_mr'],
         ['videos', 'thumbnail_url', 'id', 'title_mr']
@@ -177,12 +178,7 @@ class MediaHelper {
             return "Media identity contains forbidden control characters.";
         }
 
-        // 5. Explicit validation for file_name:
-        //    Must be a single-segment filename.
-        //    Must NOT contain path separators (/ or \).
-        //    Must NOT contain directory traversal (..).
-        //    Must NOT be '.' or '..' alone.
-        //    Must NOT contain drive letter prefixes (e.g. C:).
+        // 5. Explicit validation for file_name: single-segment filename without separators or traversal
         if (str_contains($trimmedName, '/') || str_contains($trimmedName, '\\')) {
             return "Media file_name must not contain path separators.";
         }
@@ -193,13 +189,10 @@ class MediaHelper {
             return "Media file_name must not contain drive letter prefixes.";
         }
 
-        // 6. Explicit validation for file_path:
-        //    Must NOT contain directory traversal (..) anywhere.
+        // 6. Explicit validation for file_path: no traversal or protected OS filesystem paths
         if (str_contains($trimmedPath, '..')) {
             return "Media file_path must not contain directory traversal sequences.";
         }
-
-        //    Must NOT be an OS absolute filesystem path (e.g. C:\... or /etc/...)
         if (preg_match('/^[a-zA-Z]:[\\\\\/]/', $trimmedPath)) {
             return "Media file_path must not be an OS filesystem path with drive letter.";
         }
@@ -211,13 +204,28 @@ class MediaHelper {
     }
 
     /**
+     * Resolves a stored media relative path to a candidate physical path on disk.
+     */
+    public static function resolvePhysicalPath(string $targetRel, string $uploadsRoot): string {
+        $baseDir = dirname($uploadsRoot);
+        $fullPhysical = dirname($baseDir) . '/' . ltrim($targetRel, '/');
+        if (file_exists($fullPhysical)) {
+            return $fullPhysical;
+        }
+        $trimmedNoPrefix = preg_replace('#^/?(backend-php-mysql/)?uploads/#i', '', $targetRel);
+        if (is_string($trimmedNoPrefix) && $trimmedNoPrefix !== '' && $trimmedNoPrefix !== $targetRel) {
+            $altPhysical = $uploadsRoot . DIRECTORY_SEPARATOR . ltrim($trimmedNoPrefix, '/\\');
+            if (file_exists($altPhysical)) {
+                return $altPhysical;
+            }
+        }
+        return $fullPhysical;
+    }
+
+    /**
      * Confirms that a target file path is strictly contained within the resolved uploads root.
      * Prevents sibling directory prefix collision (e.g. uploads_backup), path traversal,
      * symlink escapes, and directory deletion.
-     *
-     * @param string|null $targetFile Path to the physical file.
-     * @param string|null $uploadsRoot Path to the uploads directory.
-     * @return bool True if target is a file strictly within uploads directory.
      */
     public static function isPathWithinUploads(?string $targetFile, ?string $uploadsRoot): bool {
         if ($targetFile === null || $uploadsRoot === null || $targetFile === '' || $uploadsRoot === '') {
@@ -242,6 +250,111 @@ class MediaHelper {
         $targetCheck = $isWindows ? strtolower($normTarget) : $normTarget;
 
         return str_starts_with($targetCheck, $rootPrefix) && $normTarget !== $normRoot;
+    }
+
+    /**
+     * Loads all non-empty URL/reference candidate rows across all required tables in 17 queries total.
+     * Fails closed with MediaScanException if any required source table or column query fails.
+     *
+     * @throws MediaScanException
+     */
+    private static function loadAllSourceValues(PDO $db): array {
+        $sourceData = [];
+        foreach (self::REQUIRED_SOURCES as [$table, $col, $idCol, $titleCol]) {
+            $sourceDesc = "{$table}.{$col}";
+            try {
+                $stmt = $db->query("SELECT {$idCol} AS id, {$titleCol} AS title, {$col} AS val FROM {$table} WHERE {$col} IS NOT NULL AND {$col} != ''");
+                $sourceData[] = [
+                    'table' => $table,
+                    'col'   => $col,
+                    'rows'  => $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [],
+                ];
+            } catch (PDOException $e) {
+                error_log("MediaHelper batch scan failed at source [{$sourceDesc}]: " . $e->getMessage());
+                throw new MediaScanException("Query execution failed for {$sourceDesc}", $sourceDesc, 'query', 0, $e);
+            } catch (Throwable $e) {
+                error_log("MediaHelper batch scan unexpected error at source [{$sourceDesc}]: " . $e->getMessage());
+                throw new MediaScanException("Unexpected error scanning {$sourceDesc}", $sourceDesc, 'query', 0, $e);
+            }
+        }
+
+        try {
+            $stmtSettings = $db->query(
+                "SELECT key_name AS id, COALESCE(NULLIF(description, ''), key_name) AS title, value_mr, value_en
+                 FROM site_settings
+                 WHERE (value_mr IS NOT NULL AND value_mr != '') OR (value_en IS NOT NULL AND value_en != '')"
+            );
+            $settingsRows = $stmtSettings ? $stmtSettings->fetchAll(PDO::FETCH_ASSOC) : [];
+        } catch (PDOException $e) {
+            error_log("MediaHelper batch scan failed at source [site_settings]: " . $e->getMessage());
+            throw new MediaScanException("Query execution failed for site_settings", 'site_settings', 'query', 0, $e);
+        } catch (Throwable $e) {
+            error_log("MediaHelper batch scan unexpected error at source [site_settings]: " . $e->getMessage());
+            throw new MediaScanException("Unexpected error scanning site_settings", 'site_settings', 'query', 0, $e);
+        }
+
+        return ['sources' => $sourceData, 'settings' => $settingsRows];
+    }
+
+    /**
+     * Fail-closed batch scan across a list of media_files rows (`['id', 'file_name', 'file_path']`).
+     * Returns a map of media ID => references array. Throws MediaScanException if any input or query fails.
+     *
+     * @throws MediaScanException
+     */
+    public static function scanBatch(PDO $db, array $mediaRows): array {
+        foreach ($mediaRows as $row) {
+            $fileName = (string)($row['file_name'] ?? '');
+            $filePath = (string)($row['file_path'] ?? '');
+            $validationError = self::validateMediaIdentity($fileName, $filePath);
+            if ($validationError !== null) {
+                error_log("MediaHelper batch input validation error for ID " . ($row['id'] ?? 'unknown') . ": {$validationError}");
+                throw new MediaScanException($validationError, 'input', 'validation');
+            }
+        }
+
+        $cached = self::loadAllSourceValues($db);
+        $refsById = [];
+
+        foreach ($mediaRows as $row) {
+            $id = (int)$row['id'];
+            $fn = trim((string)$row['file_name']);
+            $references = [];
+
+            foreach ($cached['sources'] as $src) {
+                $table = $src['table'];
+                $col = $src['col'];
+                foreach ($src['rows'] as $r) {
+                    $val = (string)($r['val'] ?? '');
+                    if ($val !== '' && mb_stripos($val, $fn, 0, 'UTF-8') !== false) {
+                        $references[] = [
+                            'table'  => $table,
+                            'column' => $col,
+                            'id'     => $r['id'],
+                            'title'  => $r['title'] ?: "Record #{$r['id']}"
+                        ];
+                    }
+                }
+            }
+
+            foreach ($cached['settings'] as $r) {
+                $vMr = (string)($r['value_mr'] ?? '');
+                $vEn = (string)($r['value_en'] ?? '');
+                if (($vMr !== '' && mb_stripos($vMr, $fn, 0, 'UTF-8') !== false) ||
+                    ($vEn !== '' && mb_stripos($vEn, $fn, 0, 'UTF-8') !== false)) {
+                    $references[] = [
+                        'table'  => 'site_settings',
+                        'column' => 'value',
+                        'id'     => $r['id'],
+                        'title'  => $r['title'] ?: (string)$r['id']
+                    ];
+                }
+            }
+
+            $refsById[$id] = $references;
+        }
+
+        return $refsById;
     }
 
     /**
@@ -301,7 +414,7 @@ class MediaHelper {
         // Check site_settings (value_mr and value_en LIKE the file name)
         try {
             $sqlSettings = "SELECT key_name AS id, COALESCE(NULLIF(description, ''), key_name) AS title
-                            FROM site_settings 
+                            FROM site_settings
                             WHERE (value_mr LIKE :pat1 OR value_en LIKE :pat2)";
             if ($excludeTable === 'site_settings' && $excludeId !== null) {
                 $sqlSettings .= " AND key_name != :exId";

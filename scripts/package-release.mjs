@@ -22,14 +22,25 @@ export function runSafetyCheck(siteDir, projectRootDir = rootDir) {
       const baseName = entry.name.toLowerCase();
 
       if (entry.isDirectory()) {
-        if (['bin', 'database', 'migrations', 'node_modules', '.git'].includes(baseName)) {
+        if (['bin', 'database', 'migrations', 'quarantine', 'node_modules', '.git', 'tests', 'test', '__tests__', 'tools', 'scripts', 'uploads_backup'].includes(baseName)) {
           violations.push(`Forbidden directory found: ${relPath}`);
         }
         scanDir(fullPath);
       } else {
         if (baseName.startsWith('.env')) violations.push(`Forbidden env file found: ${relPath}`);
-        if (/\.(sql|bat|md|log)$/i.test(baseName)) violations.push(`Forbidden file extension found: ${relPath}`);
+        if (/\.(sql|bat|cmd|ps1|sh|md|log)$/i.test(baseName)) violations.push(`Forbidden file extension found: ${relPath}`);
         if (baseName.includes('.bak')) violations.push(`Forbidden backup file found: ${relPath}`);
+        if (/(?:^|\.)(?:test|spec)\.(?:php|ts|tsx|js|jsx|mjs|cjs)$/i.test(baseName) || /Test\.php$/i.test(entry.name)) {
+          violations.push(`Forbidden test file found: ${relPath}`);
+        }
+        if (baseName === 'set_admin_password.php') {
+          violations.push(`Forbidden CLI helper file found: ${relPath}`);
+        }
+        if (relPath.startsWith('backend-php-mysql/api/') && baseName.endsWith('.php')) {
+          if (!['auth.php', 'auth_helper.php', 'content.php', 'upload.php'].includes(baseName)) {
+            violations.push(`Forbidden helper/extra PHP file in api/: ${relPath}`);
+          }
+        }
         if (relPath.startsWith('backend-php-mysql/uploads/')) {
           const fileName = path.basename(relPath);
           if (fileName !== '.htaccess' && fileName !== '.gitkeep') {
@@ -41,6 +52,21 @@ export function runSafetyCheck(siteDir, projectRootDir = rootDir) {
   }
 
   scanDir(siteDir);
+
+  const authHelperPath = path.join(siteDir, 'backend-php-mysql/api/auth_helper.php');
+  if (fs.existsSync(authHelperPath)) {
+    const authHelperContent = fs.readFileSync(authHelperPath, 'utf8');
+    if (!authHelperContent.includes("PHP_SAPI !== 'cli'")) {
+      violations.push('auth_helper.php is missing direct HTTP access CLI/SAPI guard.');
+    }
+  }
+  const apiHtaccessPath = path.join(siteDir, 'backend-php-mysql/api/.htaccess');
+  if (fs.existsSync(apiHtaccessPath)) {
+    const apiHtaccessContent = fs.readFileSync(apiHtaccessPath, 'utf8');
+    if (!apiHtaccessContent.includes('auth_helper.php')) {
+      violations.push('backend-php-mysql/api/.htaccess must explicitly deny direct access to auth_helper.php.');
+    }
+  }
 
   const requiredHtaccess = [
     '.htaccess',
@@ -69,6 +95,56 @@ export function runSafetyCheck(siteDir, projectRootDir = rootDir) {
   return violations;
 }
 
+/**
+ * Validates SQL files packaged inside release/<timestamp>/database/ to ensure
+ * development admin credentials, session tokens, login attempts, and bcrypt
+ * password hashes can never be shipped in release SQL scripts.
+ */
+export function validateReleaseDatabaseSql(dbDir) {
+  const violations = [];
+  if (!fs.existsSync(dbDir)) {
+    violations.push(`Release database directory does not exist: ${dbDir}`);
+    return violations;
+  }
+
+  const sqlFiles = [];
+  function collectSqlFiles(currentDir) {
+    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+      const fullPath = path.join(currentDir, entry.name);
+      if (entry.isDirectory()) {
+        collectSqlFiles(fullPath);
+      } else if (entry.name.toLowerCase().endsWith('.sql')) {
+        sqlFiles.push(fullPath);
+      }
+    }
+  }
+  collectSqlFiles(dbDir);
+
+  if (sqlFiles.length === 0) {
+    violations.push(`No SQL files found in release database directory: ${dbDir}`);
+    return violations;
+  }
+
+  const forbiddenInsertRe = /\bINSERT\s+(?:IGNORE\s+)?INTO\s+(?:`?[a-zA-Z0-9_]+`?\.)?`?(admins|admin_tokens|login_attempts)`?\b/i;
+  const bcryptHashRe = /\$2[yab]\$\d{2}\$/;
+
+  for (const sqlPath of sqlFiles) {
+    const relPath = path.relative(dbDir, sqlPath).replace(/\\/g, '/');
+    const content = fs.readFileSync(sqlPath, 'utf8');
+
+    const insertMatch = content.match(forbiddenInsertRe);
+    if (insertMatch) {
+      violations.push(`Forbidden INSERT INTO ${insertMatch[1].toLowerCase()} found in release SQL: ${relPath}`);
+    }
+
+    if (bcryptHashRe.test(content)) {
+      violations.push(`Forbidden bcrypt password hash literal found in release SQL: ${relPath}`);
+    }
+  }
+
+  return violations;
+}
+
 function copyDirectory(src, dest, isBackend = false) {
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
@@ -78,8 +154,10 @@ function copyDirectory(src, dest, isBackend = false) {
 
     if (isBackend) {
       if (lowerName.startsWith('.env')) continue;
-      if (['bin', 'database', 'migrations', 'node_modules', '.git', 'tests'].includes(lowerName)) continue;
-      if (/\.(sql|bat|md|log)$/i.test(lowerName) || lowerName.includes('.bak')) continue;
+      if (['bin', 'database', 'migrations', 'quarantine', 'node_modules', '.git', 'tests', 'test', '__tests__', 'tools', 'scripts', 'uploads_backup'].includes(lowerName)) continue;
+      if (/\.(sql|bat|cmd|ps1|sh|md|log)$/i.test(lowerName) || lowerName.includes('.bak')) continue;
+      if (/(?:^|\.)(?:test|spec)\.(?:php|ts|tsx|js|jsx|mjs|cjs)$/i.test(lowerName) || /Test\.php$/i.test(entry.name)) continue;
+      if (lowerName === 'set_admin_password.php') continue;
 
       if (lowerName === 'uploads') {
         fs.mkdirSync(destPath, { recursive: true });
@@ -105,7 +183,7 @@ function copyDirectory(src, dest, isBackend = false) {
   }
 }
 
-function generateChecklist() {
+export function generateChecklist() {
   return `॥ श्रीकृष्ण सांस्कृतिक व ग्रामीण विकास संस्था - थेट सर्व्हर उपयोजन मार्गदर्शक ॥
 SHRIKRUSHNA SANSTHA - PRODUCTION DEPLOYMENT CHECKLIST & OPERATIONAL MANUAL
 
@@ -114,6 +192,9 @@ CRITICAL PRODUCTION SAFETY RULE
 ================================================================================
 NEVER overwrite backend-php-mysql/.env or the contents of backend-php-mysql/uploads/
 when performing updates. Upload ONLY the contents of the site/ folder.
+NEVER import database/backups/*.sql, demo_seed.sql, or a dump/clone of the local
+development database into production (local dumps contain development admins,
+active/stale admin_tokens, and login_attempts records).
 Schema changes after launch ship as database/upgrade_YYYYMMDD.sql; run the new files in phpMyAdmin before uploading the site.
 
 ================================================================================
@@ -124,10 +205,13 @@ Step 1: Create Database & User
   - Create a dedicated database user with a strong password.
   - Assign the user to the database with ALL PRIVILEGES.
 
-Step 2: Import Database Schema
+Step 2: Import Database Schema & Initial Upgrades
   - Open phpMyAdmin, select your newly created database.
   - Import the database/schema.sql file located in this release package.
-  - (CAUTION: Never import demo_seed.sql on a production installation).
+  - Then import any initial database/upgrade_*.sql files included in this release
+    (for example, upgrade_20261202_homepage_seed.sql).
+  - (CAUTION: NEVER import demo_seed.sql, database/backups/*.sql, or a local dev
+    database export/clone on a production installation.)
 
 Step 3: Upload Website Files
   - Upload ALL contents of the site/ folder directly to your web root (public_html/).
@@ -138,9 +222,15 @@ Step 4: Configure Server Environment (.env)
   - Set production credentials: DB_HOST, DB_NAME, DB_USER, DB_PASS, FRONTEND_URL.
   - Set APP_ENV=production.
 
-Step 5: Initialize First Administrator Account
-  - Locally, run: php tools/set_admin_password.php --print-sql
-  - Copy the generated INSERT SQL query and execute it in phpMyAdmin SQL tab.
+Step 5: Initialize Production Administrator Account(s)
+  - Create each intended production administrator account SEPARATELY on your
+    local workstation using offline mode:
+      php tools/set_admin_password.php --print-sql
+  - Choose a unique production username ([a-zA-Z0-9._-]+, max 64 chars) and an
+    independently generated strong password (minimum 12 characters, upper, lower,
+    and number/symbol). NEVER reuse local/development accounts, passwords, or hashes.
+  - Copy each generated INSERT SQL statement and run it in phpMyAdmin SQL tab,
+    then clear terminal history/output immediately.
 
 Step 6: Set Directory Permissions
   - Set backend-php-mysql/uploads/ and all subdirectories to chmod 755 (or 775).
@@ -150,7 +240,11 @@ Step 7: Enable HTTPS & Security
   - Issue Let's Encrypt / AutoSSL certificate in cPanel.
   - Ensure HTTPS redirection is active (enforced by root .htaccess).
 
-Step 8: Verification & Smoke Testing
+Step 8: Verify Database State, Run Smoke Tests & Denied-URL Checks
+  - In phpMyAdmin SQL tab, verify clean production auth tables before launch:
+      SELECT id, username, role FROM admins;        -- Only intended prod admins
+      SELECT COUNT(*) FROM admin_tokens;            -- Must be 0 before first login
+      SELECT COUNT(*) FROM login_attempts;          -- Must be 0
   - Run the 10-Point Smoke Test and Denied-URL Verification detailed below.
 
 ================================================================================
@@ -182,7 +276,7 @@ Step 5: Rollback Procedure
 ================================================================================
  [ ] 1. Home page loads cleanly with CSS styling, logo, and hero banners.
  [ ] 2. Language switcher toggles seamlessly between Marathi (मराठी) and English.
- [ ] 3. Admin portal login (/sanstha/#/admin) works with admin credentials.
+ [ ] 3. Admin portal login (/#/admin) works with admin credentials.
  [ ] 4. Add a test announcement/news item, verify display, then delete it.
  [ ] 5. Upload a photo in Gallery/Events and verify thumbnail and full display.
  [ ] 6. Upload a PDF document in Reports & Financials and verify public download.
@@ -293,7 +387,10 @@ export function buildRelease() {
   fs.writeFileSync(path.join(releaseDir, 'MANIFEST.txt'), generateManifest(siteDir, now.toISOString()), 'utf8');
 
   console.log('>>> [4/5] Running safety check...');
-  const violations = runSafetyCheck(siteDir, rootDir);
+  const violations = [
+    ...runSafetyCheck(siteDir, rootDir),
+    ...validateReleaseDatabaseSql(dbDir),
+  ];
   if (violations.length > 0) {
     console.error(`\n[SAFETY CHECK FAILED] Found ${violations.length} critical violation(s):`);
     for (const v of violations) console.error(`  - ${v}`);

@@ -5,6 +5,14 @@ import { OfficialsForm } from './OfficialsForm';
 import { OfficialsList } from './OfficialsList';
 import { useConfirm } from '../shared/useConfirm';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { applyCoverUrlInput, resolveCoverImageForSave } from '../shared/coverImageState';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface OfficialsTabProps {
   lang: 'mr' | 'en';
@@ -34,6 +42,7 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
   const [offRole, setOffRole] = useState('');
   const [offRoleEn, setOffRoleEn] = useState('');
   const [offImageUrl, setOffImageUrl] = useState('');
+  const [isOffPhotoCleared, setIsOffPhotoCleared] = useState(false);
   const [offBio, setOffBio] = useState('');
   const [offBioEn, setOffBioEn] = useState('');
   const [offPhone, setOffPhone] = useState('');
@@ -48,6 +57,9 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
   const [offPhotoUploadProgress, setOffPhotoUploadProgress] = useState(0);
   const [offPhotoUploadError, setOffPhotoUploadError] = useState<string | null>(null);
   const [offPendingPreview, setOffPendingPreview] = useState<string | null>(null);
+  const [offFieldErrors, setOffFieldErrors] = useState<
+    FieldErrorMap<'name' | 'role' | 'displayOrder' | 'photoUrl'>
+  >({});
 
   const resetOfficialForm = () => {
     setEditingOfficialId(null);
@@ -57,6 +69,7 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
     setOffRole('');
     setOffRoleEn('');
     setOffImageUrl('');
+    setIsOffPhotoCleared(false);
     setOffBio('');
     setOffBioEn('');
     setOffPhone('');
@@ -64,6 +77,7 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
     setOffPublished(true);
     setOfficialFormError(null);
     setOffPhotoUploadError(null);
+    setOffFieldErrors({});
     setOffPendingPreview(null);
     setIsUploadingOffPhoto(false);
     setOffPhotoUploadProgress(0);
@@ -109,6 +123,7 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
     setOffRole(item.role || '');
     setOffRoleEn(item.roleEn || '');
     setOffImageUrl(item.imageUrl || '');
+    setIsOffPhotoCleared(false);
     setOffBio(item.bio || '');
     setOffBioEn(item.bioEn || '');
     setOffPhone(item.phone || '');
@@ -116,10 +131,11 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
     setOffPublished(item.published !== false);
     setOfficialFormError(null);
     setOffPhotoUploadError(null);
+    setOffFieldErrors({});
     setOffPendingPreview(null);
     setIsUploadingOffPhoto(false);
     setOffPhotoUploadProgress(0);
-    if (item.imageUrl?.startsWith('http://') || item.imageUrl?.startsWith('https://')) {
+    if (item.imageUrl?.startsWith('https://')) {
       setOffPhotoSource('url');
     } else {
       setOffPhotoSource('upload');
@@ -135,20 +151,20 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
     resetOfficialForm();
   };
 
+  const handleOffImageUrlChange = (nextUrl: string) => {
+    const next = applyCoverUrlInput(nextUrl, isOffPhotoCleared);
+    setOffImageUrl(next.url);
+    setIsOffPhotoCleared(next.cleared);
+  };
+
+  const handleClearOffPhoto = () => {
+    setOffImageUrl('');
+    setIsOffPhotoCleared(true);
+  };
+
   const handleSaveOfficial = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingOfficial) return;
-
-    if (!offName.trim()) {
-      setOfficialFormError(lang === 'mr' ? 'कृपया पदाधिकाऱ्याचे मराठी नाव प्रविष्ट करा.' : 'Please enter official full name in Marathi.');
-      showToast(lang === 'mr' ? 'कृपया नाव प्रविष्ट करा.' : 'Please enter name.');
-      return;
-    }
-    if (!offRole.trim()) {
-      setOfficialFormError(lang === 'mr' ? 'कृपया पदाधिकाऱ्याचे पद / भूमिका प्रविष्ट करा.' : 'Please enter official role.');
-      showToast(lang === 'mr' ? 'कृपया पद प्रविष्ट करा.' : 'Please enter role.');
-      return;
-    }
 
     if (isUploadingOffPhoto) {
       setOfficialFormError(
@@ -160,20 +176,25 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
       return;
     }
 
-    if (offImageUrl.trim()) {
-      const trimmedUrl = offImageUrl.trim();
-      const isServerUpload = trimmedUrl.startsWith('/backend-php-mysql/');
-      const isHttps = trimmedUrl.startsWith('https://') || trimmedUrl.startsWith('http://');
+    const nextErrors: FieldErrorMap<'name' | 'role' | 'displayOrder' | 'photoUrl'> = {
+      name: validateRequiredText(offName, lang, 'पदाधिकाऱ्याचे मराठी नाव', 'Official Name (Marathi)', 255) || undefined,
+      role: validateRequiredText(offRole, lang, 'पद / भूमिका (मराठी)', 'Role / Designation (Marathi)', 255) || undefined,
+      displayOrder: validateNonNegativeInt(offDisplayOrder, lang, 'प्रदर्शन क्रम', 'Display Order') || undefined,
+      photoUrl:
+        validateImageSourceUrl(offImageUrl, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'फोटो लिंक',
+          labelEn: 'Photo URL',
+        }) || undefined,
+    };
 
-      if (!isServerUpload && !isHttps) {
-        setOfficialFormError(
-          lang === 'mr'
-            ? 'कृपया कॉम्प्युटरमधून फोटो अपलोड करा किंवा वैध HTTPS लिंक टाका.'
-            : 'Please upload a photo from your computer or enter a valid HTTPS URL.'
-        );
-        showToast(lang === 'mr' ? 'अवैध फोटो लिंक.' : 'Invalid photo URL.');
-        return;
-      }
+    setOffFieldErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean) || null;
+      setOfficialFormError(firstErr);
+      if (firstErr) showToast(firstErr);
+      return;
     }
 
     setOfficialFormError(null);
@@ -181,15 +202,23 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
 
     const existing = editingOfficialId ? (state.officials || []).find((o) => o.id === editingOfficialId) : null;
 
+    const resolvedPhotoUrl =
+      resolveCoverImageForSave({
+        coverUrl: offImageUrl.trim(),
+        isCleared: isOffPhotoCleared,
+        isEditing: Boolean(editingOfficialId),
+        existingCoverUrl: existing?.imageUrl,
+        emptyClearedValue: '',
+        emptyUntouchedValue: '',
+        createClearedValue: '',
+      }) ?? '';
+
     const payload = {
       name: offName.trim(),
       nameEn: offNameEn.trim(),
       role: offRole.trim(),
       roleEn: offRoleEn.trim(),
-      imageUrl:
-        offImageUrl.trim() ||
-        existing?.imageUrl ||
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
+      imageUrl: resolvedPhotoUrl,
       bio: offBio.trim() || (existing?.bio ?? ''),
       bioEn: offBioEn.trim(),
       phone: offPhone.trim() || (existing?.phone ?? ''),
@@ -287,16 +316,26 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
         onSubmit={handleSaveOfficial}
         isSavingOfficial={isSavingOfficial}
         officialFormError={officialFormError}
+        fieldErrors={offFieldErrors}
         offName={offName}
-        setOffName={setOffName}
+        setOffName={(v) => {
+          setOffName(v);
+          if (offFieldErrors.name) setOffFieldErrors((p) => ({ ...p, name: undefined }));
+        }}
         offNameEn={offNameEn}
         setOffNameEn={setOffNameEn}
         offRole={offRole}
-        setOffRole={setOffRole}
+        setOffRole={(v) => {
+          setOffRole(v);
+          if (offFieldErrors.role) setOffFieldErrors((p) => ({ ...p, role: undefined }));
+        }}
         offRoleEn={offRoleEn}
         setOffRoleEn={setOffRoleEn}
         offDisplayOrder={offDisplayOrder}
-        setOffDisplayOrder={setOffDisplayOrder}
+        setOffDisplayOrder={(v) => {
+          setOffDisplayOrder(v);
+          if (offFieldErrors.displayOrder) setOffFieldErrors((p) => ({ ...p, displayOrder: undefined }));
+        }}
         offBio={offBio}
         setOffBio={setOffBio}
         offBioEn={offBioEn}
@@ -304,7 +343,11 @@ export const OfficialsTab: React.FC<OfficialsTabProps> = ({ lang, showToast }) =
         offPublished={offPublished}
         setOffPublished={setOffPublished}
         offImageUrl={offImageUrl}
-        setOffImageUrl={setOffImageUrl}
+        setOffImageUrl={(v) => {
+          handleOffImageUrlChange(v);
+          if (offFieldErrors.photoUrl) setOffFieldErrors((p) => ({ ...p, photoUrl: undefined }));
+        }}
+        onClearPhoto={handleClearOffPhoto}
         offPhotoSource={offPhotoSource}
         setOffPhotoSource={setOffPhotoSource}
         isUploadingOffPhoto={isUploadingOffPhoto}

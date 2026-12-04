@@ -23,10 +23,10 @@
 
 # ------------------------------------------------------------------------------
 # 2. Block direct web access to internal backend directories
-# (config, database, migrations, bin, reports, src, resources)
+# (config, database, migrations, bin, reports, src, resources, tests)
 # Note: api/ and uploads/ remain accessible.
 # ------------------------------------------------------------------------------
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(bin|config|database|migrations|reports|src|resources)(/.*)?$ - [F,L,NC]
+    RewriteRule ^(bin|config|database|migrations|quarantine|reports|src|resources|tests)(/.*)?$ - [F,L,NC]
 </IfModule>

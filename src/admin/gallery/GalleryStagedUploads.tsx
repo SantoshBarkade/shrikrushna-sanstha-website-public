@@ -2,6 +2,8 @@ import React from 'react';
 import { Loader2, Upload, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
 import { MultiFileUploadQueue, FileQueueItem } from '../shared/MultiFileUploadQueue';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface StagedPhoto {
   url: string;
@@ -17,6 +19,7 @@ interface GalleryStagedUploadsProps {
   editingPhotoId: string | null;
   photoUrl: string;
   setPhotoUrl: (url: string) => void;
+  photoUrlError?: string | null;
   isUploadingGallery: boolean;
   galleryUploadProgress: number;
   galleryUploadError: string | null;
@@ -36,6 +39,7 @@ export const GalleryStagedUploads: React.FC<GalleryStagedUploadsProps> = ({
   editingPhotoId,
   photoUrl,
   setPhotoUrl,
+  photoUrlError,
   isUploadingGallery,
   galleryUploadProgress,
   galleryUploadError,
@@ -90,13 +94,19 @@ export const GalleryStagedUploads: React.FC<GalleryStagedUploadsProps> = ({
           />
         </label>
 
-        <input
-          type="text"
-          value={photoUrl}
-          onChange={(e) => setPhotoUrl(e.target.value)}
-          placeholder={lang === 'mr' ? 'किंवा थेट फोटोची लिंक टाका (https://...)' : 'Or enter direct photo link (https://...)'}
-          className="w-full px-3.5 py-2.5 text-xs bg-white border border-[#D8CEBE] rounded-xl"
-        />
+        <div className="w-full">
+          <input
+            type="text"
+            value={photoUrl}
+            aria-invalid={Boolean(photoUrlError)}
+            onChange={(e) => setPhotoUrl(e.target.value)}
+            placeholder={lang === 'mr' ? 'किंवा थेट फोटोची लिंक टाका (https://...)' : 'Or enter direct photo link (https://...)'}
+            className={`w-full px-3.5 py-2.5 text-xs bg-white border rounded-xl ${
+              photoUrlError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE]'
+            }`}
+          />
+          <InlineFieldError message={photoUrlError} />
+        </div>
       </div>
 
       {/* Per-File Upload Queue Status List */}
@@ -149,7 +159,7 @@ export const GalleryStagedUploads: React.FC<GalleryStagedUploadsProps> = ({
               >
                 <div className="relative">
                   <img
-                    src={item.url}
+                    src={resolveMediaUrl(item.url)}
                     alt={item.title}
                     className="w-full h-24 object-cover rounded-lg border border-[#E2DACB]"
                   />
@@ -187,7 +197,7 @@ export const GalleryStagedUploads: React.FC<GalleryStagedUploadsProps> = ({
             {lang === 'mr' ? 'सध्याचा फोटो पूर्वावलोकन:' : 'Current Photo Preview:'}
           </span>
           <img
-            src={photoUrl}
+            src={resolveMediaUrl(photoUrl)}
             alt="Preview"
             className="w-40 h-28 object-cover rounded-xl border border-[#D8CEBE]"
           />

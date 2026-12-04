@@ -13,10 +13,12 @@ import { VideoList } from './VideoList';
 import { VideoPreviewModal } from './VideoPreviewModal';
 import { useConfirm } from '../shared/useConfirm';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { applyCoverUrlInput, resolveCoverImageForSave } from '../shared/coverImageState';
+import { validateImageSourceUrl, validateRequiredText } from '../../utils/adminValidation';
 
 interface VideosTabProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
@@ -45,6 +47,7 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
   const [vidDesc, setVidDesc] = useState('');
   const [vidDescEn, setVidDescEn] = useState('');
   const [vidCoverUrl, setVidCoverUrl] = useState('');
+  const [isVidCoverCleared, setIsVidCoverCleared] = useState(false);
   const [vidFeatured, setVidFeatured] = useState(true);
   const [vidPublished, setVidPublished] = useState(true);
   const [vidDurationSeconds, setVidDurationSeconds] = useState<number>(180);
@@ -58,6 +61,9 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
 
   // Preview video state
   const [previewVideo, setPreviewVideo] = useState<VideoItem | null>(null);
+  const [videoFieldErrors, setVideoFieldErrors] = useState<
+    Record<'title' | 'coverUrl', string | undefined>
+  >({ title: undefined, coverUrl: undefined });
 
   const resetVideoForm = () => {
     setEditingVideoId(null);
@@ -65,12 +71,14 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
     setVideoSourceType('youtube');
     setYtUrl('');
     setVideoUrlError(null);
+    setVideoFieldErrors({ title: undefined, coverUrl: undefined });
     setVidTitle('');
     setVidTitleEn('');
     setVidCategory('शिक्षण');
     setVidDesc('');
     setVidDescEn('');
     setVidCoverUrl('');
+    setIsVidCoverCleared(false);
     setVidFeatured(false);
     setVidPublished(true);
     setVidDurationSeconds(180);
@@ -123,6 +131,7 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
     setVidDesc(v.description || '');
     setVidDescEn(v.descriptionEn || '');
     setVidCoverUrl(v.thumbnailUrl || '');
+    setIsVidCoverCleared(false);
     setVidFeatured(Boolean(v.featured));
     setVidPublished(v.published !== false);
     setVidDurationSeconds(v.durationSeconds ?? 180);
@@ -167,6 +176,17 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
     }
   };
 
+  const handleVidCoverUrlChange = (nextUrl: string) => {
+    const next = applyCoverUrlInput(nextUrl, isVidCoverCleared);
+    setVidCoverUrl(next.url);
+    setIsVidCoverCleared(next.cleared);
+  };
+
+  const handleClearVidCover = () => {
+    setVidCoverUrl('');
+    setIsVidCoverCleared(true);
+  };
+
   const handleSaveVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingVideo || isUploadingVideo) return;
@@ -176,12 +196,28 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
       return;
     }
 
-    if (!vidTitle.trim()) {
-      showToast(lang === 'mr' ? 'कृपया व्हिडिओ शीर्षक प्रविष्ट करा.' : 'Please enter video title.');
+    const titleErr =
+      validateRequiredText(vidTitle, lang, 'व्हिडिओ शीर्षक (मराठी)', 'Video Title (Marathi)', 255) ||
+      undefined;
+    const coverErr =
+      validateImageSourceUrl(vidCoverUrl, lang, {
+        required: false,
+        maxLength: 500,
+        labelMr: 'कव्हर फोटो लिंक',
+        labelEn: 'Cover Photo URL',
+      }) || undefined;
+
+    setVideoFieldErrors({ title: titleErr, coverUrl: coverErr });
+
+    if (titleErr) {
+      showToast(titleErr, 'error');
       return;
     }
+
     if (!ytUrl.trim()) {
-      showToast(lang === 'mr' ? 'कृपया व्हिडिओ लिंक प्रविष्ट करा.' : 'Please enter video URL.');
+      const missingUrlErr = lang === 'mr' ? 'कृपया व्हिडिओ लिंक प्रविष्ट करा किंवा फाईल अपलोड करा.' : 'Please enter a video URL or upload a file.';
+      setVideoUrlError(missingUrlErr);
+      showToast(missingUrlErr, 'error');
       return;
     }
 
@@ -192,22 +228,26 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
       return;
     }
 
-    const existing = editingVideoId ? state.videos.find((v) => v.id === editingVideoId) : null;
-
-    const resolvedCover =
-      vidCoverUrl.trim() ||
-      (isYouTubeUrl(ytUrl.trim()) ? getYouTubeThumbnail(ytUrl.trim()) : null) ||
-      existing?.thumbnailUrl ||
-      'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=640&q=75';
-
-    if (vidCoverUrl.trim() && (!vidCoverUrl.trim().startsWith('https://') || vidCoverUrl.trim().length > 500)) {
-      showToast(
-        lang === 'mr'
-          ? 'कव्हर फोटोसाठी कृपया वैध HTTPS लिंक टाका (कमाल ५०० अक्षरे).'
-          : 'Please enter a valid HTTPS URL for cover image (max 500 characters).'
-      );
+    if (coverErr) {
+      showToast(coverErr, 'error');
       return;
     }
+
+    const existing = editingVideoId ? state.videos.find((v) => v.id === editingVideoId) : null;
+    const coverTrimmed = vidCoverUrl.trim();
+
+    const ytAutoThumb = isYouTubeUrl(ytUrl.trim()) ? getYouTubeThumbnail(ytUrl.trim()) || '' : '';
+    const resolvedCover =
+      resolveCoverImageForSave({
+        coverUrl: coverTrimmed,
+        isCleared: isVidCoverCleared,
+        isEditing: Boolean(editingVideoId),
+        existingCoverUrl: existing?.thumbnailUrl,
+        createFallbackUrl: ytAutoThumb || undefined,
+        emptyClearedValue: '',
+        emptyUntouchedValue: ytAutoThumb || undefined,
+        createClearedValue: '',
+      }) ?? '';
 
     const payload = {
       title: vidTitle.trim(),
@@ -234,7 +274,7 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'व्हिडिओ माहिती अद्ययावत केली!' : 'Video updated successfully!');
           resetVideoForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'व्हिडिओ अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update video.'));
+          showToast(res.error || (lang === 'mr' ? 'व्हिडिओ अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update video.'), 'error');
         }
       } else {
         const res = await addVideoItem(payload);
@@ -242,11 +282,11 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'व्हिडिओ यशस्वीरित्या जतन केला!' : 'Video saved successfully!');
           resetVideoForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'व्हिडिओ जतन करण्यात त्रुटी आली.' : 'Failed to save video.'));
+          showToast(res.error || (lang === 'mr' ? 'व्हिडिओ जतन करण्यात त्रुटी आली.' : 'Failed to save video.'), 'error');
         }
       }
     } catch (err: any) {
-      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'));
+      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'), 'error');
     } finally {
       setIsSavingVideo(false);
     }
@@ -302,6 +342,7 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
         videoSourceType={videoSourceType}
         ytUrl={ytUrl}
         videoUrlError={videoUrlError}
+        fieldErrors={videoFieldErrors}
         vidTitle={vidTitle}
         vidTitleEn={vidTitleEn}
         vidCategory={vidCategory}
@@ -323,15 +364,23 @@ export const VideosTab: React.FC<VideosTabProps> = ({ lang, showToast }) => {
         onCancelEdit={handleCancelEditVideo}
         onSelectVideoSource={handleSelectVideoSource}
         onVideoUrlChange={handleVideoUrlChange}
-        onVidTitleChange={setVidTitle}
+        onVidTitleChange={(v) => {
+          setVidTitle(v);
+          if (videoFieldErrors.title) setVideoFieldErrors((p) => ({ ...p, title: undefined }));
+        }}
         onVidTitleEnChange={setVidTitleEn}
         onVidCategoryChange={setVidCategory}
         onVidDescChange={setVidDesc}
         onVidDescEnChange={setVidDescEn}
-        onVidCoverUrlChange={setVidCoverUrl}
+        onVidCoverUrlChange={(v) => {
+          handleVidCoverUrlChange(v);
+          if (videoFieldErrors.coverUrl) setVideoFieldErrors((p) => ({ ...p, coverUrl: undefined }));
+        }}
+        onClearCover={handleClearVidCover}
         onVidFeaturedChange={setVidFeatured}
         onVidPublishedChange={setVidPublished}
         onSubmit={handleSaveVideo}
+        showToast={showToast}
       />
 
       <VideoList

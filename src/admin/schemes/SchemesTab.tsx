@@ -8,10 +8,19 @@ import { SchemesList } from './SchemesList';
 import { useConfirm } from '../shared/useConfirm';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { applyCoverUrlInput, resolveCoverImageForSave } from '../shared/coverImageState';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateExternalHttpsUrl,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 interface SchemesTabProps {
   lang: 'mr' | 'en';
-  showToast: (message: string) => void;
+  showToast: (message: string, variant?: 'success' | 'error') => void;
 }
 
 interface SchemeSnapshot {
@@ -45,6 +54,7 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
   const [schemeBenefitsEn, setSchemeBenefitsEn] = useState('');
   const [schemePortalUrl, setSchemePortalUrl] = useState('');
   const [schemeCoverUrl, setSchemeCoverUrl] = useState('');
+  const [isSchemeCoverCleared, setIsSchemeCoverCleared] = useState(false);
   const [schemeDisplayOrder, setSchemeDisplayOrder] = useState<number>(0);
   const [isUploadingSchemeCover, setIsUploadingSchemeCover] = useState<boolean>(false);
   const [schemePublished, setSchemePublished] = useState(true);
@@ -52,6 +62,9 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
   const [isSavingScheme, setIsSavingScheme] = useState(false);
   const [isDeletingSchemeId, setIsDeletingSchemeId] = useState<string | null>(null);
   const [isTogglingPublishSchemeId, setIsTogglingPublishSchemeId] = useState<string | null>(null);
+  const [schemeErrors, setSchemeErrors] = useState<
+    FieldErrorMap<'title' | 'summary' | 'portalUrl' | 'coverUrl' | 'displayOrder'>
+  >({});
 
   const resetSchemeForm = () => {
     setEditingSchemeId(null);
@@ -64,9 +77,11 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
     setSchemeDocs(''); setSchemeDocsEn('');
     setSchemeBenefits(''); setSchemeBenefitsEn('');
     setSchemePortalUrl(''); setSchemeCoverUrl('');
+    setIsSchemeCoverCleared(false);
     setSchemeDisplayOrder(0);
     setSchemePublished(true);
     setSchemeFeatured(false);
+    setSchemeErrors({});
   };
 
   const startEditScheme = async (item: GovernmentSchemeItem) => {
@@ -112,6 +127,7 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
     setSchemeBenefitsEn(item.benefitsEn || '');
     setSchemePortalUrl(item.officialPortalUrl || '');
     setSchemeCoverUrl(item.coverImageUrl || '');
+    setIsSchemeCoverCleared(false);
     setSchemeDisplayOrder(item.displayOrder || 0);
     setSchemePublished(item.published !== false);
     setSchemeFeatured(Boolean(item.featured));
@@ -152,25 +168,61 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
     resetSchemeForm();
   };
 
+  const handleSchemeCoverUrlChange = (nextUrl: string) => {
+    const next = applyCoverUrlInput(nextUrl, isSchemeCoverCleared);
+    setSchemeCoverUrl(next.url);
+    setIsSchemeCoverCleared(next.cleared);
+  };
+
+  const handleClearSchemeCover = () => {
+    setSchemeCoverUrl('');
+    setIsSchemeCoverCleared(true);
+  };
+
   const handleSaveScheme = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingScheme) return;
+    if (isSavingScheme || isUploadingSchemeCover) return;
 
-    if (!schemeTitle.trim()) {
-      showToast(lang === 'mr' ? 'कृपया शासकीय योजनेचे नाव प्रविष्ट करा.' : 'Please enter scheme title.');
-      return;
-    }
-    if (!schemeSummary.trim()) {
-      showToast(lang === 'mr' ? 'कृपया योजनेची संक्षिप्त माहिती प्रविष्ट करा.' : 'Please enter scheme summary.');
-      return;
-    }
+    const coverTrimmed = schemeCoverUrl.trim();
+    const portalTrimmed = schemePortalUrl.trim();
+    const nextErrors: FieldErrorMap<'title' | 'summary' | 'portalUrl' | 'coverUrl' | 'displayOrder'> = {
+      title: validateRequiredText(schemeTitle, lang, 'योजनेचे नाव (मराठी)', 'Scheme Title (Marathi)', 255) || undefined,
+      summary: validateRequiredText(schemeSummary, lang, 'संक्षिप्त माहिती (मराठी)', 'Scheme Summary (Marathi)') || undefined,
+      portalUrl:
+        validateExternalHttpsUrl(portalTrimmed, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'अधिकृत पोर्टल लिंक',
+          labelEn: 'Official Portal URL',
+        }) || undefined,
+      coverUrl:
+        validateImageSourceUrl(coverTrimmed, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+      displayOrder:
+        validateNonNegativeInt(schemeDisplayOrder, lang, 'प्रदर्शन क्रम', 'Display Order') || undefined,
+    };
 
-    if (schemePortalUrl.trim() && !schemePortalUrl.trim().startsWith('https://')) {
-      showToast(lang === 'mr' ? 'अधिकृत पोर्टलसाठी सुरक्षित HTTPS लिंक आवश्यक आहे.' : 'HTTPS URL is required for official portal.');
+    setSchemeErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
       return;
     }
 
     const existing = editingSchemeId ? state.governmentSchemes.find((s) => s.id === editingSchemeId) : null;
+    const resolvedCoverUrl = resolveCoverImageForSave({
+      coverUrl: coverTrimmed,
+      isCleared: isSchemeCoverCleared,
+      isEditing: Boolean(editingSchemeId),
+      existingCoverUrl: existing?.coverImageUrl,
+      emptyClearedValue: '',
+      emptyUntouchedValue: undefined,
+      createClearedValue: undefined,
+    });
 
     const payload = {
       title: schemeTitle.trim(),
@@ -187,8 +239,8 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
       documentsRequiredEn: schemeDocsEn.trim() || undefined,
       benefits: schemeBenefits.trim() || undefined,
       benefitsEn: schemeBenefitsEn.trim() || undefined,
-      officialPortalUrl: schemePortalUrl.trim() || (existing?.officialPortalUrl ?? undefined),
-      coverImageUrl: schemeCoverUrl.trim() || existing?.coverImageUrl || undefined,
+      officialPortalUrl: portalTrimmed || (editingSchemeId ? '' : undefined),
+      coverImageUrl: resolvedCoverUrl,
       displayOrder: Number(schemeDisplayOrder) || 0,
       published: schemePublished,
       featured: schemeFeatured,
@@ -202,7 +254,7 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'शासकीय योजना यशस्वीरित्या अद्ययावत केली!' : 'Government scheme updated successfully!');
           resetSchemeForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update government scheme.'));
+          showToast(res.error || (lang === 'mr' ? 'अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update government scheme.'), 'error');
         }
       } else {
         const res = await addGovernmentScheme(payload);
@@ -210,11 +262,11 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'नवीन शासकीय योजना यशस्वीरित्या जोडली!' : 'Government scheme added successfully!');
           resetSchemeForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'जतन करण्यात त्रुटी आली.' : 'Failed to save government scheme.'));
+          showToast(res.error || (lang === 'mr' ? 'जतन करण्यात त्रुटी आली.' : 'Failed to save government scheme.'), 'error');
         }
       }
     } catch (err: any) {
-      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'));
+      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'), 'error');
     } finally {
       setIsSavingScheme(false);
     }
@@ -226,11 +278,11 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
 
     setIsUploadingSchemeCover(true);
     try {
-      const res = await ApiClient.uploadImage(file, undefined, 'schemes');
+      const res = await ApiClient.uploadImage(file, () => {}, 'schemes');
       setSchemeCoverUrl(res.url);
       showToast(lang === 'mr' ? 'कव्हर फोटो यशस्वीरित्या अपलोड झाला!' : 'Cover photo uploaded successfully!');
     } catch (err: unknown) {
-      showToast(formatUploadErrorMessage(err, lang));
+      showToast(formatUploadErrorMessage(err, lang), 'error');
     } finally {
       setIsUploadingSchemeCover(false);
       e.target.value = '';
@@ -299,17 +351,39 @@ export const SchemesTab: React.FC<SchemesTabProps> = ({ lang, showToast }) => {
         onCancelEdit={handleCancelEditScheme}
         onSubmit={handleSaveScheme}
         isSavingScheme={isSavingScheme}
-        schemeTitle={schemeTitle} setSchemeTitle={setSchemeTitle}
+        fieldErrors={schemeErrors}
+        schemeTitle={schemeTitle}
+        setSchemeTitle={(v) => {
+          setSchemeTitle(v);
+          if (schemeErrors.title) setSchemeErrors((p) => ({ ...p, title: undefined }));
+        }}
         schemeTitleEn={schemeTitleEn} setSchemeTitleEn={setSchemeTitleEn}
         schemeDept={schemeDept} setSchemeDept={setSchemeDept}
         schemeDeptEn={schemeDeptEn} setSchemeDeptEn={setSchemeDeptEn}
         schemeBenCat={schemeBenCat} setSchemeBenCat={setSchemeBenCat}
         schemeBenCatEn={schemeBenCatEn} setSchemeBenCatEn={setSchemeBenCatEn}
-        schemePortalUrl={schemePortalUrl} setSchemePortalUrl={setSchemePortalUrl}
-        schemeDisplayOrder={schemeDisplayOrder} setSchemeDisplayOrder={setSchemeDisplayOrder}
-        schemeCoverUrl={schemeCoverUrl} setSchemeCoverUrl={setSchemeCoverUrl}
+        schemePortalUrl={schemePortalUrl}
+        setSchemePortalUrl={(v) => {
+          setSchemePortalUrl(v);
+          if (schemeErrors.portalUrl) setSchemeErrors((p) => ({ ...p, portalUrl: undefined }));
+        }}
+        schemeDisplayOrder={schemeDisplayOrder}
+        setSchemeDisplayOrder={(v) => {
+          setSchemeDisplayOrder(v);
+          if (schemeErrors.displayOrder) setSchemeErrors((p) => ({ ...p, displayOrder: undefined }));
+        }}
+        schemeCoverUrl={schemeCoverUrl}
+        setSchemeCoverUrl={(v) => {
+          handleSchemeCoverUrlChange(v);
+          if (schemeErrors.coverUrl) setSchemeErrors((p) => ({ ...p, coverUrl: undefined }));
+        }}
+        onClearCover={handleClearSchemeCover}
         isUploadingSchemeCover={isUploadingSchemeCover} onSchemeCoverUpload={handleSchemeCoverUpload}
-        schemeSummary={schemeSummary} setSchemeSummary={setSchemeSummary}
+        schemeSummary={schemeSummary}
+        setSchemeSummary={(v) => {
+          setSchemeSummary(v);
+          if (schemeErrors.summary) setSchemeErrors((p) => ({ ...p, summary: undefined }));
+        }}
         schemeSummaryEn={schemeSummaryEn} setSchemeSummaryEn={setSchemeSummaryEn}
         schemeEligibility={schemeEligibility} setSchemeEligibility={setSchemeEligibility}
         schemeEligibilityEn={schemeEligibilityEn} setSchemeEligibilityEn={setSchemeEligibilityEn}

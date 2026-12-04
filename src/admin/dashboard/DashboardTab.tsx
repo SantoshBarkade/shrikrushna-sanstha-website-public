@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Mail, Users, CheckCircle2, Newspaper, Image as ImageIcon,
   FileText, Phone, Calendar, HelpCircle, ChevronRight, Eye, EyeOff,
+  Landmark, Video,
 } from 'lucide-react';
 import { useSanstha } from '../../context/SansthaContext';
 import { InquiryCounts, VolunteerCounts } from '../../types';
@@ -87,6 +88,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       subMr: 'छायाचित्रे', subEn: 'Photos',
       descMr: 'कार्यक्रमांचे व उपक्रमांचे नवीन फोटो गॅलरीत जोडा.',
       descEn: 'Add event photos to the public gallery.',
+    },
+    {
+      tab: 'videos' as AdminTab,
+      icon: Video,
+      titleMr: 'व्हिडिओ जोडा / व्यवस्थापित करा', titleEn: 'Add / Manage Videos',
+      subMr: 'व्हिडिओ', subEn: 'Videos',
+      descMr: 'YouTube, बाह्य लिंक किंवा MP4 व्हिडिओ फाइल प्रकाशित करा.',
+      descEn: 'Publish YouTube, external links, or MP4 video uploads.',
+    },
+    {
+      tab: 'schemes' as AdminTab,
+      icon: Landmark,
+      titleMr: 'शासकीय योजना व्यवस्थापित करा', titleEn: 'Manage Government Schemes',
+      subMr: 'शासकीय योजना', subEn: 'Government Schemes',
+      descMr: 'शासकीय कल्याणकारी योजना जोडा, संपादित करा किंवा प्रकाशित करा.',
+      descEn: 'Add, edit, or publish government welfare schemes.',
     },
     {
       tab: 'reports' as AdminTab,
@@ -217,7 +234,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <h2 id="quick-actions-heading" className="text-xl font-serif font-bold text-[#244A3A]">
           {lang === 'mr' ? 'जलद कृती' : 'Quick actions'}
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {quickActions.map((qa) => {
             const Icon = qa.icon;
             return (

@@ -3,6 +3,7 @@ import { ImageIcon, Eye, EyeOff, Edit3, Trash2, Loader2 } from 'lucide-react';
 import { GalleryItem, GalleryAlbumItem } from '../../types';
 import { getCategoryLabel } from '../../utils/i18n';
 import { AdminFilterPills } from '../shared/AdminFilterPills';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface GalleryPhotoGridProps {
   lang: 'mr' | 'en';
@@ -85,7 +86,7 @@ export const GalleryPhotoGrid: React.FC<GalleryPhotoGridProps> = ({
                 className="bg-[#FAF8F3] rounded-xl border border-[#E2DACB] overflow-hidden flex flex-col justify-between hover:shadow-xs transition-shadow"
               >
                 <div className="relative">
-                  <img src={g.imageUrl} alt={g.title} className="w-full h-40 object-cover" />
+                  <img src={resolveMediaUrl(g.imageUrl)} alt={g.title} className="w-full h-40 object-cover" />
                   {album && (
                     <span className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
                       {lang === 'mr' ? album.title : album.titleEn || album.title}

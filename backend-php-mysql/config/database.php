@@ -47,6 +47,7 @@ $allowedOrigins = array_values(array_unique($allowedOrigins));
 
 $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if (!headers_sent()) {
+    header("Vary: Origin");
     // Only reflect origin and grant credentials when the origin is affirmatively allowlisted (never wildcard with credentials)
     if (!empty($requestOrigin) && in_array($requestOrigin, $allowedOrigins, true)) {
         header("Access-Control-Allow-Origin: {$requestOrigin}");
@@ -174,6 +175,8 @@ class Database {
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ];
             $this->conn = new PDO($dsn, $this->username, $this->password, $options);
+            // Pin DB session timezone to UTC so NOW(), CURRENT_TIMESTAMP, and DATETIME comparisons stay consistent regardless of host OS timezone
+            $this->conn->exec("SET time_zone = '+00:00'");
         } catch (PDOException $exception) {
             // Log full technical details to server log without leaking to client
             error_log("Database Connection Error: " . $exception->getMessage());

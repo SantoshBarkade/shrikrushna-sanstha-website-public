@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useSanstha } from '../../context/SansthaContext';
 import { VideoItem } from '../../types';
 import { isYouTubeUrl } from '../../utils/youtube';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import { ChevronUp, ChevronDown, Play, CheckCircle2, Video, Loader2 } from 'lucide-react';
 
 export interface HomeVideoSectionProps {
@@ -95,12 +96,17 @@ export const HomeVideoSection: React.FC<HomeVideoSectionProps> = ({
           {currentFeaturedVideo ? (
             <div className="p-4 rounded-2xl bg-[#FFF5F5] border border-red-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-24 h-16 rounded-xl overflow-hidden bg-slate-900 border border-red-300 shadow-sm shrink-0 relative">
-                  <img
-                    src={currentFeaturedVideo.thumbnailUrl || '/sanstha-building-art.jpg'}
-                    alt={currentFeaturedVideo.title}
-                    className="w-full h-full object-cover"
-                  />
+                <div className="w-24 h-16 rounded-xl overflow-hidden bg-slate-900 border border-red-300 shadow-sm shrink-0 relative flex items-center justify-center">
+                  {currentFeaturedVideo.thumbnailUrl ? (
+                    <img
+                      src={resolveMediaUrl(currentFeaturedVideo.thumbnailUrl)}
+                      alt={currentFeaturedVideo.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  ) : null}
                   <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
                     <Play className="w-5 h-5 text-white fill-white" />
                   </div>
@@ -166,12 +172,19 @@ export const HomeVideoSection: React.FC<HomeVideoSectionProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-16 h-11 rounded-lg overflow-hidden bg-slate-900 shrink-0">
-                        <img
-                          src={video.thumbnailUrl || '/sanstha-building-art.jpg'}
-                          alt={video.title}
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="w-16 h-11 rounded-lg overflow-hidden bg-slate-900 shrink-0 flex items-center justify-center">
+                        {video.thumbnailUrl ? (
+                          <img
+                            src={resolveMediaUrl(video.thumbnailUrl)}
+                            alt={video.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <Video className="w-4 h-4 text-amber-300" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-xs font-bold text-[#071D43] truncate">

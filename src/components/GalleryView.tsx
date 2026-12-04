@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { CategoryKey, GalleryAlbumItem } from '../types';
 import { getCategoryLabel } from '../utils/i18n';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Maximize2,
   ChevronLeft,
@@ -366,7 +367,7 @@ export const GalleryView: React.FC = () => {
                       {/* Main Slide Stage */}
                       <div className="relative aspect-16/10 sm:aspect-16/9 w-full bg-slate-950 rounded-2xl overflow-hidden group select-none shadow-inner">
                         <img
-                          src={activePhoto.imageUrl}
+                          src={resolveMediaUrl(activePhoto.imageUrl)}
                           alt={pTitle}
                           width={960}
                           height={640}
@@ -496,7 +497,7 @@ export const GalleryView: React.FC = () => {
                               }`}
                             >
                               <img
-                                src={photo.imageUrl}
+                                src={resolveMediaUrl(photo.imageUrl)}
                                 alt=""
                                 width={80}
                                 height={56}
@@ -534,7 +535,7 @@ export const GalleryView: React.FC = () => {
                     >
                       <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
                         <img
-                          src={img.imageUrl}
+                          src={resolveMediaUrl(img.imageUrl)}
                           alt={title}
                           width={400}
                           height={300}
@@ -635,9 +636,10 @@ export const GalleryView: React.FC = () => {
                   const desc =
                     lang === 'mr' ? album.description : album.descriptionEn || album.description;
                   const albumPhotos = getAlbumPhotos(album);
-                  const cover =
+                  const cover = resolveMediaUrl(
                     album.coverImageUrl ||
-                    (albumPhotos.length > 0 ? albumPhotos[0].imageUrl : '');
+                    (albumPhotos.length > 0 ? albumPhotos[0].imageUrl : '')
+                  );
 
                   return (
                     <Card3D
@@ -786,7 +788,7 @@ export const GalleryView: React.FC = () => {
                     >
                       <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
                         <img
-                          src={img.imageUrl}
+                          src={resolveMediaUrl(img.imageUrl)}
                           alt={title}
                           width={400}
                           height={300}

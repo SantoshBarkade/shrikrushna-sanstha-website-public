@@ -57,14 +57,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   />
                   <div className="min-w-0">
                     <div
-                      className={`text-base font-bold leading-tight truncate ${
+                      className={`text-base font-bold leading-[1.4] pt-[1px] break-words ${
                         isActive ? 'text-white' : 'text-[#244A3A]'
                       }`}
                     >
                       {item.labelMr}
                     </div>
                     <div
-                      className={`text-xs truncate ${
+                      className={`text-xs leading-[1.35] break-words ${
                         isActive ? 'text-[#D8E6DE]' : 'text-[#7A6B58]'
                       }`}
                     >

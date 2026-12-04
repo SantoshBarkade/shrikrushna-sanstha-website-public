@@ -2,6 +2,8 @@ import React from 'react';
 import { PageSectionItem } from '../../types';
 import { X, Loader2 } from 'lucide-react';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
 
 export interface HomeCustomSectionModalProps {
   lang: 'mr' | 'en';
@@ -26,6 +28,7 @@ export interface HomeCustomSectionModalProps {
   setCustomPublished: (v: boolean) => void;
   isSavingCustom: boolean;
   handleSaveCustomSection: (e: React.FormEvent) => void;
+  fieldErrors?: FieldErrorMap<'titleMr' | 'contentMr' | 'imageUrl' | 'order'>;
 }
 
 export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
@@ -51,19 +54,20 @@ export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
   setCustomPublished,
   isSavingCustom,
   handleSaveCustomSection,
+  fieldErrors,
 }) => {
   if (!isCustomModalOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
       onClick={() => setIsCustomModalOpen(false)}
     >
       <div
-        className="bg-white border border-[#D8CEBE] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-8"
+        className="bg-white border border-[#D8CEBE] rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 bg-[#244A3A] text-white flex items-center justify-between">
+        <div className="px-5 py-4 bg-[#244A3A] text-white flex items-center justify-between shrink-0">
           <h3 className="text-sm font-bold font-serif">
             {editingCustomSection
               ? lang === 'mr'
@@ -82,19 +86,23 @@ export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSaveCustomSection} className="p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+        <form noValidate onSubmit={handleSaveCustomSection} className="p-5 space-y-4 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">
-                {lang === 'mr' ? 'शीर्षक (मराठी)' : 'Title (Marathi)'}
+                {lang === 'mr' ? 'शीर्षक (मराठी) *' : 'Title (Marathi) *'}
               </label>
               <input
                 type="text"
                 value={customTitleMr}
+                aria-invalid={Boolean(fieldErrors?.titleMr)}
                 onChange={(e) => setCustomTitleMr(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white"
+                className={`w-full px-3 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:bg-white ${
+                  fieldErrors?.titleMr ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                }`}
                 required
               />
+              <InlineFieldError message={fieldErrors?.titleMr} />
             </div>
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -110,7 +118,7 @@ export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">
                 {lang === 'mr' ? 'उपशीर्षक (मराठी)' : 'Subtitle (Marathi)'}
@@ -138,15 +146,19 @@ export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
-              {lang === 'mr' ? 'मजकूर (मराठी)' : 'Content (Marathi)'}
+              {lang === 'mr' ? 'मजकूर (मराठी) *' : 'Content (Marathi) *'}
             </label>
             <textarea
               rows={3}
               value={customContentMr}
+              aria-invalid={Boolean(fieldErrors?.contentMr)}
               onChange={(e) => setCustomContentMr(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white"
+              className={`w-full px-3 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:bg-white ${
+                fieldErrors?.contentMr ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+              }`}
               required
             />
+            <InlineFieldError message={fieldErrors?.contentMr} />
           </div>
 
           <div>
@@ -162,17 +174,22 @@ export const HomeCustomSectionModal: React.FC<HomeCustomSectionModalProps> = ({
             <EnglishOptionalHelp />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[#244A3A] mb-1">
                 {lang === 'mr' ? 'क्रमवारी क्रमांक (Display Order)' : 'Display Order'}
               </label>
               <input
                 type="number"
+                min="0"
                 value={customOrder}
+                aria-invalid={Boolean(fieldErrors?.order)}
                 onChange={(e) => setCustomOrder(parseInt(e.target.value, 10) || 0)}
-                className="w-full px-3 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white"
+                className={`w-full px-3 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:bg-white ${
+                  fieldErrors?.order ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                }`}
               />
+              <InlineFieldError message={fieldErrors?.order} />
             </div>
             <div className="flex items-center pt-5">
               <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#244A3A]">

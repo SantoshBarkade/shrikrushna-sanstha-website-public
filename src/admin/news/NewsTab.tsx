@@ -5,10 +5,16 @@ import { NewsForm } from './NewsForm';
 import { NewsList } from './NewsList';
 import { useConfirm } from '../shared/useConfirm';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { applyCoverUrlInput, resolveCoverImageForSave } from '../shared/coverImageState';
+import {
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 export interface NewsTabProps {
   lang: 'mr' | 'en';
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
@@ -29,6 +35,7 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
     newsContent: string;
     newsContentEn: string;
     newsCoverUrl: string;
+    newsExtraImages: string[];
     newsPublished: boolean;
   } | null>(null);
 
@@ -43,14 +50,20 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
   const [newsContent, setNewsContent] = useState('');
   const [newsContentEn, setNewsContentEn] = useState('');
   const [newsCoverUrl, setNewsCoverUrl] = useState('');
+  const [isNewsCoverCleared, setIsNewsCoverCleared] = useState(false);
   const [newsExtraImages, setNewsExtraImages] = useState<string[]>([]);
   const [newsExtraUrlInput, setNewsExtraUrlInput] = useState('');
   const [newsPublished, setNewsPublished] = useState(true);
   const [isSavingNews, setIsSavingNews] = useState(false);
+  const [isUploadingNewsMedia, setIsUploadingNewsMedia] = useState(false);
+  const [newsFormResetKey, setNewsFormResetKey] = useState(0);
   const [isDeletingNewsId, setIsDeletingNewsId] = useState<string | null>(null);
   const [isTogglingPublishNewsId, setIsTogglingPublishNewsId] = useState<string | null>(null);
   // ADM-20: Announcements Active / Expired Filter State
   const [announcementFilter, setAnnouncementFilter] = useState<'all' | 'active' | 'expired'>('all');
+  const [newsFieldErrors, setNewsFieldErrors] = useState<
+    Record<'title' | 'summary' | 'coverUrl' | 'extraUrls', string | undefined>
+  >({ title: undefined, summary: undefined, coverUrl: undefined, extraUrls: undefined });
 
   const resetNewsForm = () => {
     setEditingNewsId(null);
@@ -66,8 +79,12 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
     setNewsContent('');
     setNewsContentEn('');
     setNewsCoverUrl('');
+    setIsNewsCoverCleared(false);
     setNewsExtraImages([]);
+    setNewsExtraUrlInput('');
     setNewsPublished(true);
+    setNewsFieldErrors({ title: undefined, summary: undefined, coverUrl: undefined, extraUrls: undefined });
+    setNewsFormResetKey((k) => k + 1);
   };
 
   const startEditNews = async (item: AnnouncementItem) => {
@@ -87,6 +104,7 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
       newsContent: item.content || '',
       newsContentEn: item.contentEn || '',
       newsCoverUrl: item.coverImageUrl || '',
+      newsExtraImages: item.images || [],
       newsPublished: item.published !== false,
     };
     setEditingNewsId(item.id);
@@ -101,8 +119,12 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
     setNewsContent(item.content || '');
     setNewsContentEn(item.contentEn || '');
     setNewsCoverUrl(item.coverImageUrl || '');
+    setIsNewsCoverCleared(false);
     setNewsExtraImages(item.images || []);
+    setNewsExtraUrlInput('');
     setNewsPublished(item.published !== false);
+    setNewsFieldErrors({ title: undefined, summary: undefined, coverUrl: undefined, extraUrls: undefined });
+    setNewsFormResetKey((k) => k + 1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -121,6 +143,7 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
       newsContent !== b.newsContent ||
       newsContentEn !== b.newsContentEn ||
       newsCoverUrl !== b.newsCoverUrl ||
+      JSON.stringify(newsExtraImages) !== JSON.stringify(b.newsExtraImages) ||
       newsPublished !== b.newsPublished
     );
   };
@@ -133,20 +156,79 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
     resetNewsForm();
   };
 
+  const handleNewsCoverUrlChange = (nextUrl: string) => {
+    const next = applyCoverUrlInput(nextUrl, isNewsCoverCleared);
+    setNewsCoverUrl(next.url);
+    setIsNewsCoverCleared(next.cleared);
+  };
+
+  const handleClearNewsCover = () => {
+    setNewsCoverUrl('');
+    setIsNewsCoverCleared(true);
+  };
+
   const handleSaveNews = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingNews) return;
-
-    if (!newsTitle.trim()) {
-      showToast(lang === 'mr' ? 'कृपया कार्यक्रम / बातमीचे शीर्षक प्रविष्ट करा.' : 'Please enter event / notice title.');
+    if (isSavingNews || isUploadingNewsMedia) {
+      if (isUploadingNewsMedia) {
+        showToast(lang === 'mr' ? 'कृपया फोटो अपलोड पूर्ण होण्याची प्रतीक्षा करा.' : 'Please wait for photo uploads to complete.', 'error');
+      }
       return;
     }
-    if (!newsSummary.trim()) {
-      showToast(lang === 'mr' ? 'कृपया संक्षिप्त माहिती प्रविष्ट करा.' : 'Please enter summary.');
+
+    const coverTrimmed = newsCoverUrl.trim();
+    const extraCleaned = newsExtraImages.map((u) => u.trim()).filter(Boolean);
+    const invalidExtra = extraCleaned.find((u) =>
+      Boolean(
+        validateImageSourceUrl(u, lang, {
+          maxLength: 500,
+          labelMr: 'अतिरिक्त फोटो लिंक',
+          labelEn: 'Additional photo URL',
+        })
+      )
+    );
+
+    const nextErrors = {
+      title:
+        validateRequiredText(newsTitle, lang, 'बातमी / कार्यक्रमाचे शीर्षक', 'News / Event Title (Marathi)', 255) ||
+        undefined,
+      summary:
+        validateRequiredText(newsSummary, lang, 'संक्षिप्त माहिती (मराठी)', 'Summary (Marathi)') ||
+        undefined,
+      coverUrl:
+        validateImageSourceUrl(coverTrimmed, lang, {
+          required: false,
+          maxLength: 500,
+          labelMr: 'कव्हर फोटो लिंक',
+          labelEn: 'Cover Photo URL',
+        }) || undefined,
+      extraUrls: invalidExtra
+        ? validateImageSourceUrl(invalidExtra, lang, {
+            maxLength: 500,
+            labelMr: 'अतिरिक्त फोटो लिंक',
+            labelEn: 'Additional photo URL',
+          }) || undefined
+        : undefined,
+    };
+
+    setNewsFieldErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr, 'error');
       return;
     }
 
     const existing = editingNewsId ? state.announcements.find((a) => a.id === editingNewsId) : null;
+
+    const resolvedCoverUrl = resolveCoverImageForSave({
+      coverUrl: coverTrimmed,
+      isCleared: isNewsCoverCleared,
+      isEditing: Boolean(editingNewsId),
+      existingCoverUrl: existing?.coverImageUrl,
+      emptyClearedValue: '',
+      emptyUntouchedValue: undefined,
+      createClearedValue: undefined,
+    });
 
     const payload = {
       title: newsTitle.trim(),
@@ -159,8 +241,8 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
       summaryEn: newsSummaryEn.trim(),
       content: newsContent.trim() || (existing?.content ?? newsSummary.trim()),
       contentEn: newsContentEn.trim(),
-      coverImageUrl: newsCoverUrl.trim() || newsExtraImages[0] || existing?.coverImageUrl || undefined,
-      images: newsExtraImages,
+      coverImageUrl: resolvedCoverUrl,
+      images: extraCleaned,
       published: newsPublished,
     };
 
@@ -172,7 +254,7 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'कार्यक्रम / बातमी यशस्वीरित्या अद्ययावत केली!' : 'Event / notice updated successfully!');
           resetNewsForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update announcement.'));
+          showToast(res.error || (lang === 'mr' ? 'अद्ययावत करण्यात त्रुटी आली.' : 'Failed to update announcement.'), 'error');
         }
       } else {
         const res = await addAnnouncement(payload);
@@ -180,11 +262,11 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
           showToast(lang === 'mr' ? 'नवीन कार्यक्रम / बातमी यशस्वीरित्या जतन केली!' : 'Event / notice created successfully!');
           resetNewsForm();
         } else {
-          showToast(res.error || (lang === 'mr' ? 'जतन करण्यात त्रुटी आली.' : 'Failed to save announcement.'));
+          showToast(res.error || (lang === 'mr' ? 'जतन करण्यात त्रुटी आली.' : 'Failed to save announcement.'), 'error');
         }
       }
     } catch (err: any) {
-      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'));
+      showToast(err?.message || (lang === 'mr' ? 'सर्व्हर त्रुटी आली.' : 'Server error occurred.'), 'error');
     } finally {
       setIsSavingNews(false);
     }
@@ -193,16 +275,22 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
   useRegisterWorkspaceDirty('news', 'form', () =>
     editingNewsId
       ? isNewsDirty()
-      : Boolean(newsTitle.trim() || newsSummary.trim() || newsContent.trim() || newsCoverUrl.trim())
+      : Boolean(newsTitle.trim() || newsSummary.trim() || newsContent.trim() || newsCoverUrl.trim() || newsExtraImages.length > 0)
   );
 
   return (
     <div className="space-y-6">
       <NewsForm
         lang={lang}
+        showToast={showToast}
         editingNewsId={editingNewsId}
+        formResetKey={newsFormResetKey}
+        onUploadingChange={setIsUploadingNewsMedia}
         newsTitle={newsTitle}
-        setNewsTitle={setNewsTitle}
+        setNewsTitle={(v) => {
+          setNewsTitle(v);
+          if (newsFieldErrors.title) setNewsFieldErrors((p) => ({ ...p, title: undefined }));
+        }}
         newsTitleEn={newsTitleEn}
         setNewsTitleEn={setNewsTitleEn}
         newsDate={newsDate}
@@ -214,13 +302,23 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
         newsUpcoming={newsUpcoming}
         setNewsUpcoming={setNewsUpcoming}
         newsCoverUrl={newsCoverUrl}
-        setNewsCoverUrl={setNewsCoverUrl}
+        setNewsCoverUrl={(v) => {
+          handleNewsCoverUrlChange(v);
+          if (newsFieldErrors.coverUrl) setNewsFieldErrors((p) => ({ ...p, coverUrl: undefined }));
+        }}
+        onClearCover={handleClearNewsCover}
         newsExtraImages={newsExtraImages}
-        setNewsExtraImages={setNewsExtraImages}
+        setNewsExtraImages={(u) => {
+          setNewsExtraImages(u);
+          if (newsFieldErrors.extraUrls) setNewsFieldErrors((p) => ({ ...p, extraUrls: undefined }));
+        }}
         newsExtraUrlInput={newsExtraUrlInput}
         setNewsExtraUrlInput={setNewsExtraUrlInput}
         newsSummary={newsSummary}
-        setNewsSummary={setNewsSummary}
+        setNewsSummary={(v) => {
+          setNewsSummary(v);
+          if (newsFieldErrors.summary) setNewsFieldErrors((p) => ({ ...p, summary: undefined }));
+        }}
         newsSummaryEn={newsSummaryEn}
         setNewsSummaryEn={setNewsSummaryEn}
         newsContent={newsContent}
@@ -230,6 +328,7 @@ export const NewsTab: React.FC<NewsTabProps> = ({ lang, showToast }) => {
         newsPublished={newsPublished}
         setNewsPublished={setNewsPublished}
         isSavingNews={isSavingNews}
+        fieldErrors={newsFieldErrors}
         handleSaveNews={handleSaveNews}
         handleCancelEditNews={handleCancelEditNews}
       />

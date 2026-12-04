@@ -5,6 +5,9 @@ import { SectionBilingualInputs } from './SectionBilingualInputs';
 import { FileText, X, Loader2, CheckCircle2, Upload } from 'lucide-react';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export interface SectionFormModalProps {
   lang: 'mr' | 'en';
@@ -13,6 +16,7 @@ export interface SectionFormModalProps {
   editingSection: PageSectionItem | null;
   isSaving: boolean;
   handleSaveSection: (e: React.FormEvent) => void;
+  fieldErrors?: FieldErrorMap<'sectionKey' | 'titleMr' | 'contentMr' | 'imageUrl' | 'displayOrder'>;
   formPageSlug: string;
   setFormPageSlug: (v: string) => void;
   formSectionKey: string;
@@ -51,6 +55,7 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
   editingSection,
   isSaving,
   handleSaveSection,
+  fieldErrors,
   formPageSlug,
   setFormPageSlug,
   formSectionKey,
@@ -143,7 +148,7 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSaveSection} className="p-6 space-y-6 overflow-y-auto">
+        <form noValidate onSubmit={handleSaveSection} className="p-6 space-y-6 overflow-y-auto">
           <SectionPresetPicker
             lang={lang}
             formPageSlug={formPageSlug}
@@ -177,10 +182,14 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
               <input
                 type="number"
                 value={formDisplayOrder}
+                aria-invalid={Boolean(fieldErrors?.displayOrder)}
                 onChange={(e) => setFormDisplayOrder(Number(e.target.value))}
                 min={0}
-                className="w-full px-3 py-2 text-xs bg-white border border-[#D8CEBE] rounded-xl focus:outline-hidden focus:border-[#244A3A]"
+                className={`w-full px-3 py-2 text-xs bg-white border rounded-xl focus:outline-hidden ${
+                  fieldErrors?.displayOrder ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                }`}
               />
+              <InlineFieldError message={fieldErrors?.displayOrder} />
             </div>
 
             <div className="flex flex-col justify-end">
@@ -206,10 +215,14 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
                 <input
                   type="text"
                   value={formSectionKey}
+                  aria-invalid={Boolean(fieldErrors?.sectionKey)}
                   onChange={(e) => setFormSectionKey(e.target.value)}
                   placeholder="उदा. about_intro"
-                  className="w-full px-3 py-2 text-xs bg-white border border-[#D8CEBE] rounded-xl font-mono focus:outline-hidden focus:border-[#244A3A]"
+                  className={`w-full px-3 py-2 text-xs bg-white border rounded-xl font-mono focus:outline-hidden ${
+                    fieldErrors?.sectionKey ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                  }`}
                 />
+                <InlineFieldError message={fieldErrors?.sectionKey} />
               </div>
             </details>
           </div>
@@ -231,6 +244,8 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
             setFormImageAltMr={setFormImageAltMr}
             formImageAltEn={formImageAltEn}
             setFormImageAltEn={setFormImageAltEn}
+            titleMrError={fieldErrors?.titleMr}
+            contentMrError={fieldErrors?.contentMr}
           />
 
           {formPageSlug === 'about' && (formSectionKey === 'intro_genesis' || formSectionKey === 'about_intro') ? (
@@ -249,10 +264,14 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
                   <input
                     type="text"
                     value={formImageUrl}
+                    aria-invalid={Boolean(fieldErrors?.imageUrl)}
                     onChange={(e) => setFormImageUrl(e.target.value)}
-                    placeholder={lang === 'mr' ? '/uploads/pages/... किंवा बाह्य फोटो लिंक' : '/uploads/pages/... or external image link'}
-                    className="w-full px-3.5 py-2 text-xs bg-white border border-[#D8CEBE] rounded-xl focus:outline-hidden focus:border-[#244A3A]"
+                    placeholder={lang === 'mr' ? '/uploads/pages/... किंवा https://...' : '/uploads/pages/... or https://...'}
+                    className={`w-full px-3.5 py-2 text-xs bg-white border rounded-xl focus:outline-hidden ${
+                      fieldErrors?.imageUrl ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+                    }`}
                   />
+                  <InlineFieldError message={fieldErrors?.imageUrl} />
                 </div>
                 <div className="sm:col-span-4 flex items-center gap-2">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-[#F2ECE1] border border-[#D8CEBE] text-xs font-semibold text-[#244A3A] rounded-xl cursor-pointer transition-colors">
@@ -281,7 +300,7 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
               {formImageUrl && (
                 <div className="pt-2 flex items-center gap-3">
                   <img
-                    src={formImageUrl}
+                    src={resolveMediaUrl(formImageUrl)}
                     alt="Preview"
                     className="w-16 h-16 object-cover rounded-xl border border-[#D8CEBE]"
                   />

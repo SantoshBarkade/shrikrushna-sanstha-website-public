@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSanstha } from '../../context/SansthaContext';
 import { useRegisterWorkspaceDirty } from '../shared/useWorkspaceDirty';
+import { validateRequiredText } from '../../utils/adminValidation';
 
 export interface UseHomeHeroProps {
   lang: 'mr' | 'en';
@@ -25,6 +26,7 @@ export function useHomeHero({ lang, showToast }: UseHomeHeroProps) {
   const [heroTaglineEn, setHeroTaglineEn] = useState('');
   const [isHeroPublished, setIsHeroPublished] = useState(true);
   const [isSavingHero, setIsSavingHero] = useState(false);
+  const [heroTitleError, setHeroTitleError] = useState<string | null>(null);
   const baselineRef = useRef<{
     heroBadgeMr: string;
     heroBadgeEn: string;
@@ -104,6 +106,19 @@ export function useHomeHero({ lang, showToast }: UseHomeHeroProps) {
 
   const handleSaveHeroSection = async (e: React.FormEvent) => {
     e.preventDefault();
+    const titleErr = validateRequiredText(
+      heroTitleMr,
+      lang,
+      'मुख्य शीर्षक ओळ १ (मराठी)',
+      'Hero Title Line 1 (Marathi)',
+      255
+    );
+    if (titleErr) {
+      setHeroTitleError(titleErr);
+      showToast(titleErr);
+      return;
+    }
+    setHeroTitleError(null);
     setIsSavingHero(true);
     try {
       const badgeRes = await updateSiteSetting('hero_badge', {
@@ -170,7 +185,11 @@ export function useHomeHero({ lang, showToast }: UseHomeHeroProps) {
     heroBadgeEn,
     setHeroBadgeEn,
     heroTitleMr,
-    setHeroTitleMr,
+    setHeroTitleMr: (v: string) => {
+      setHeroTitleMr(v);
+      if (heroTitleError) setHeroTitleError(null);
+    },
+    heroTitleError,
     heroTitleEn,
     setHeroTitleEn,
     heroSubtitleMr,

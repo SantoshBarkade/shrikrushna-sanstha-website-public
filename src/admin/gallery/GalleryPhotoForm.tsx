@@ -6,6 +6,7 @@ import { getCategoryLabel } from '../../utils/i18n';
 import { GalleryStagedUploads } from './GalleryStagedUploads';
 import { GalleryPhotosHandle } from './useGalleryPhotos';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
 
 interface GalleryPhotoFormProps {
   lang: 'mr' | 'en';
@@ -48,7 +49,7 @@ export const GalleryPhotoForm: React.FC<GalleryPhotoFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={photos.handleSavePhoto} className="space-y-4">
+      <form noValidate onSubmit={photos.handleSavePhoto} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Target Album Selection */}
           <div>
@@ -81,10 +82,14 @@ export const GalleryPhotoForm: React.FC<GalleryPhotoFormProps> = ({
             <input
               type="text"
               value={photos.photoTitle}
+              aria-invalid={Boolean(photos.photoErrors?.title)}
               onChange={(e) => photos.setPhotoTitle(e.target.value)}
               placeholder={lang === 'mr' ? 'उदा. वृक्षारोपण मोहीम' : 'Enter photo title'}
-              className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl"
+              className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl ${
+                photos.photoErrors?.title ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+              }`}
             />
+            <InlineFieldError message={photos.photoErrors?.title} />
           </div>
 
           {/* Photo Title English */}
@@ -155,6 +160,7 @@ export const GalleryPhotoForm: React.FC<GalleryPhotoFormProps> = ({
           editingPhotoId={photos.editingPhotoId}
           photoUrl={photos.photoUrl}
           setPhotoUrl={photos.setPhotoUrl}
+          photoUrlError={photos.photoErrors?.photoUrl}
           isUploadingGallery={photos.isUploadingGallery}
           galleryUploadProgress={photos.galleryUploadProgress}
           galleryUploadError={photos.galleryUploadError}
@@ -183,15 +189,21 @@ export const GalleryPhotoForm: React.FC<GalleryPhotoFormProps> = ({
               <span>{lang === 'mr' ? 'प्रकाशित (Published)' : 'Published'}</span>
             </label>
 
-            <div className="flex items-center gap-1.5 text-xs text-stone-600">
-              <span>{lang === 'mr' ? 'क्रम:' : 'Order:'}</span>
-              <input
-                type="number"
-                min="0"
-                value={photos.photoDisplayOrder}
-                onChange={(e) => photos.setPhotoDisplayOrder(Number(e.target.value) || 0)}
-                className="w-16 px-2 py-1 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-lg"
-              />
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-stone-600">
+                <span>{lang === 'mr' ? 'क्रम:' : 'Order:'}</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={photos.photoDisplayOrder}
+                  aria-invalid={Boolean(photos.photoErrors?.displayOrder)}
+                  onChange={(e) => photos.setPhotoDisplayOrder(Number(e.target.value) || 0)}
+                  className={`w-16 px-2 py-1 text-xs bg-[#FAF8F3] border rounded-lg ${
+                    photos.photoErrors?.displayOrder ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                  }`}
+                />
+              </div>
+              <InlineFieldError message={photos.photoErrors?.displayOrder} />
             </div>
           </div>
 

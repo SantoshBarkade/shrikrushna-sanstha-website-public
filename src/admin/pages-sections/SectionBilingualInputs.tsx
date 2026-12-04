@@ -1,5 +1,6 @@
 import React from 'react';
 import { EnglishOptionalHelp } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
 
 export interface SectionBilingualInputsProps {
   formTitleMr: string;
@@ -18,6 +19,8 @@ export interface SectionBilingualInputsProps {
   setFormImageAltMr: (v: string) => void;
   formImageAltEn: string;
   setFormImageAltEn: (v: string) => void;
+  titleMrError?: string | null;
+  contentMrError?: string | null;
 }
 
 export const SectionBilingualInputs: React.FC<SectionBilingualInputsProps> = ({
@@ -37,6 +40,8 @@ export const SectionBilingualInputs: React.FC<SectionBilingualInputsProps> = ({
   setFormImageAltMr,
   formImageAltEn,
   setFormImageAltEn,
+  titleMrError,
+  contentMrError,
 }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -49,10 +54,14 @@ export const SectionBilingualInputs: React.FC<SectionBilingualInputsProps> = ({
           <input
             type="text"
             value={formTitleMr}
+            aria-invalid={Boolean(titleMrError)}
             onChange={(e) => setFormTitleMr(e.target.value)}
             placeholder="मराठीत शीर्षक प्रविष्ट करा"
-            className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-[#D8CEBE] rounded-xl focus:outline-hidden focus:border-[#244A3A]"
+            className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-white border rounded-xl focus:outline-hidden ${
+              titleMrError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={titleMrError} />
         </div>
         <div>
           <label className="block text-xs font-bold text-[#244A3A] mb-1">उपशीर्षक (Subtitle MR)</label>
@@ -69,10 +78,14 @@ export const SectionBilingualInputs: React.FC<SectionBilingualInputsProps> = ({
           <textarea
             rows={6}
             value={formContentMr}
+            aria-invalid={Boolean(contentMrError)}
             onChange={(e) => setFormContentMr(e.target.value)}
             placeholder="मराठीतील सविस्तर मजकूर..."
-            className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-[#D8CEBE] rounded-xl focus:outline-hidden focus:border-[#244A3A] leading-relaxed"
+            className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-white border rounded-xl focus:outline-hidden leading-relaxed ${
+              contentMrError ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={contentMrError} />
         </div>
         <div>
           <label className="block text-xs font-bold text-[#244A3A] mb-1">प्रतिमा Alt मजकूर (Image Alt MR)</label>

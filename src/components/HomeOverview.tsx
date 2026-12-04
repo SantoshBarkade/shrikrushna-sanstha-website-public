@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { useSanstha } from '../context/SansthaContext';
-import { isYouTubeUrl, getYouTubeEmbedUrl, resolveVideoUrl } from '../utils/youtube';
+import { isYouTubeUrl, getYouTubeEmbedUrl, getYouTubeThumbnail, resolveVideoUrl } from '../utils/youtube';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import { useCountUp } from '../utils/useCountUp';
 import { calculateHomeStatsCards } from '../utils/statsCardsHelper';
 import {
@@ -365,20 +366,21 @@ export const HomeOverview: React.FC = () => {
                   <div className="w-full h-full bg-slate-800 animate-pulse" />
                 ) : (
                   <>
-                    <img
-                      src={featuredVideo?.thumbnailUrl || '/sanstha-building-art.jpg'}
-                      alt={lang === 'mr' ? featuredVideo?.title || 'संस्था व्हिडिओ' : featuredVideo?.titleEn || 'Sanstha video'}
-                      width={640}
-                      height={400}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                      onError={(e) => {
-                        if (e.currentTarget.dataset.fallbackApplied === 'true') return;
-                        e.currentTarget.dataset.fallbackApplied = 'true';
-                        e.currentTarget.src = '/sanstha-building-art.jpg';
-                      }}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    <div className="w-full h-full bg-gradient-to-br from-[#071D43] via-[#0B2A5B] to-[#04122B]" />
+                    {(featuredVideo?.thumbnailUrl || (featuredVideo?.videoUrl ? getYouTubeThumbnail(featuredVideo.videoUrl) : null)) && (
+                      <img
+                        src={resolveMediaUrl(featuredVideo?.thumbnailUrl) || getYouTubeThumbnail(featuredVideo?.videoUrl) || ''}
+                        alt={lang === 'mr' ? featuredVideo?.title || 'संस्था व्हिडिओ' : featuredVideo?.titleEn || 'Sanstha video'}
+                        width={640}
+                        height={400}
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10" />
                     {publishedVideos.length > 0 ? (
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -495,7 +497,7 @@ export const HomeOverview: React.FC = () => {
               <div className="relative aspect-[16/9] overflow-hidden bg-slate-100">
                 {news.image && (
                   <img
-                    src={news.image}
+                    src={resolveMediaUrl(news.image)}
                     alt={lang === 'mr' ? news.titleMr : news.titleEn}
                     width={640}
                     height={360}
@@ -555,7 +557,7 @@ export const HomeOverview: React.FC = () => {
                   {sec.imageUrl && (
                     <div className="lg:col-span-5 rounded-2xl overflow-hidden aspect-[16/10] bg-slate-100 shadow-md">
                       <img
-                        src={sec.imageUrl}
+                        src={resolveMediaUrl(sec.imageUrl)}
                         alt={secImageAlt}
                         width={640}
                         height={400}
@@ -638,10 +640,10 @@ export const HomeOverview: React.FC = () => {
               initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.94, opacity: 0 }}
-              className="relative w-full max-w-4xl bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/20"
+              className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/20"
             >
-              <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800 text-white">
-                <span className="font-serif font-bold text-sm sm:text-base truncate">
+              <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800 text-white shrink-0 gap-3">
+                <span className="font-serif font-bold text-sm sm:text-base truncate min-w-0">
                   {lang === 'mr' ? featuredVideo?.title || 'आमची संस्था' : featuredVideo?.titleEn || 'Our Sanstha'}
                 </span>
                 <button onClick={() => setActiveVideoModal(null)} className="p-1 rounded-lg hover:bg-slate-800 cursor-pointer" aria-label="Close Video">
@@ -727,7 +729,7 @@ export const HomeOverview: React.FC = () => {
                         controls
                         playsInline
                         preload="metadata"
-                        poster={featuredVideo?.thumbnailUrl || '/sanstha-building-art.jpg'}
+                        poster={resolveMediaUrl(featuredVideo?.thumbnailUrl) || undefined}
                         className="w-full h-full object-contain"
                         onLoadedData={() => setIsVideoLoading(false)}
                         onCanPlay={() => setIsVideoLoading(false)}

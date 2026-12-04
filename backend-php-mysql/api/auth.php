@@ -12,6 +12,11 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth_helper.php';
 
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, private');
+    header('Pragma: no-cache');
+}
+
 $database = new Database();
 $db = $database->getConnection();
 
@@ -19,7 +24,8 @@ $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? ($_POST['action'] ?? 'login');
 
 $clientIp = getClientIpAddress();
-$userAgent = substr($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown', 0, 255);
+$clientIp = mb_substr($clientIp, 0, 45, 'UTF-8');
+$userAgent = mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 255, 'UTF-8');
 
 // ============================================================================
 // 1. LOGOUT ACTION
@@ -85,7 +91,29 @@ if ($method !== 'POST') {
     exit();
 }
 
-$input = json_decode(file_get_contents("php://input"), true) ?: [];
+$rawBody = file_get_contents("php://input");
+if ($rawBody !== false && strlen($rawBody) > 16384) {
+    http_response_code(413);
+    echo json_encode([
+        "status" => "error",
+        "success" => false,
+        "message" => "Request payload too large."
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
+}
+$decodedInput = ($rawBody !== false && $rawBody !== '') ? json_decode($rawBody, true) : null;
+$input = is_array($decodedInput) ? $decodedInput : [];
+
+if (isset($input['username']) && !is_string($input['username']) && !is_numeric($input['username'])) {
+    http_response_code(400);
+    echo json_encode([
+        "status" => "error",
+        "success" => false,
+        "message" => "Username must be a string."
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
+}
+
 $username = trim((string)($input['username'] ?? ''));
 $password = isset($input['password']) && is_string($input['password']) ? $input['password'] : '';
 
@@ -95,7 +123,17 @@ if ($username === '' || $password === '') {
         "status" => "error",
         "success" => false,
         "message" => "Username and password are required."
-    ], JSON_UNESCAPED_UNICODE);
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
+}
+
+if (mb_strlen($username, 'UTF-8') > 64) {
+    http_response_code(400);
+    echo json_encode([
+        "status" => "error",
+        "success" => false,
+        "message" => "Username must not exceed 64 characters."
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit();
 }
 
@@ -147,6 +185,13 @@ try {
     }
 } catch (PDOException $e) {
     error_log("Rate limiting check failed: " . $e->getMessage());
+    http_response_code(503);
+    echo json_encode([
+        "status" => "error",
+        "success" => false,
+        "message" => "Authentication rate-limit verification is temporarily unavailable. Please try again later."
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
 }
 
 // --- Administrator Verification ---
@@ -157,10 +202,13 @@ try {
 
     // SECURE: Strictly verify password hash with NO backdoor bypass
     if (!$admin || !password_verify($password, $admin['password_hash'])) {
-        // Log failed attempt for rate limiting
+        // Log failed attempt for rate limiting (defensively capped to column limits for STRICT mode)
         try {
             $recordStmt = $db->prepare("INSERT INTO login_attempts (ip_address, username, attempted_at) VALUES (:ip, :username, NOW())");
-            $recordStmt->execute([':ip' => $clientIp, ':username' => $username]);
+            $recordStmt->execute([
+                ':ip' => mb_substr($clientIp, 0, 45, 'UTF-8'),
+                ':username' => mb_substr($username, 0, 64, 'UTF-8')
+            ]);
         } catch (PDOException $e) {
             error_log("Failed to record login attempt: " . $e->getMessage());
         }
@@ -206,7 +254,8 @@ try {
     $rawToken = bin2hex(random_bytes(32)); // 64-char hex string
     $tokenHash = hash('sha256', $rawToken); // Stored in DB
     $ttlSeconds = 8 * 3600; // 8 hours session duration
-    $expiresAt = date('Y-m-d H:i:s', time() + $ttlSeconds);
+    // Store expiry in UTC to match the pinned MySQL session timezone (+00:00) and NOW() cleanup queries
+    $expiresAt = gmdate('Y-m-d H:i:s', time() + $ttlSeconds);
 
     $tokenStmt = $db->prepare("
         INSERT INTO admin_tokens (admin_id, token_hash, ip_address, user_agent, expires_at)

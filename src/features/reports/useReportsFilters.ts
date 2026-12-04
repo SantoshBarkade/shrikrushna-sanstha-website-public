@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ReportItem } from '../../types';
 import { isReportPdfAvailable, getReportUnavailableNotice } from '../../utils/validation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 export function useReportsFilters(publishedReports: ReportItem[], lang: 'mr' | 'en') {
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function useReportsFilters(publishedReports: ReportItem[], lang: 'mr' | '
 
   const handleDownload = (reportTitle: string, url?: string) => {
     if (isReportPdfAvailable(url)) {
-      window.open(url!, '_blank', 'noopener,noreferrer');
+      window.open(resolveMediaUrl(url), '_blank', 'noopener,noreferrer');
       return;
     }
     setDownloadNotice(getReportUnavailableNotice(reportTitle, lang));

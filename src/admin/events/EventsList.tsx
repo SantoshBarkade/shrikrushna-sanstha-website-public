@@ -7,6 +7,7 @@ import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
 import { AdminSearchBar } from '../shared/AdminSearchBar';
 import { AdminFilterPills } from '../shared/AdminFilterPills';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface EventsListProps {
   lang: 'mr' | 'en';
@@ -148,7 +149,7 @@ export const EventsList: React.FC<EventsListProps> = ({
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   {evt.coverImageUrl ? (
                     <img
-                      src={evt.coverImageUrl}
+                      src={resolveMediaUrl(evt.coverImageUrl)}
                       alt={evt.title}
                       className="w-20 h-16 object-cover rounded-lg border border-[#D8CEBE] shrink-0"
                     />

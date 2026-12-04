@@ -35,6 +35,9 @@ return [
         $periodMr = trim((string)($payload['period_mr'] ?? ($payload['period'] ?? '')));
         $periodEn = Validate::optionalEnglishText($payload['period_en'] ?? ($payload['periodEn'] ?? null), 100, true);
         $reportDate = trim((string)($payload['report_date'] ?? ($payload['date'] ?? date('Y-m-d'))));
+        if ($reportDate === '') {
+            $reportDate = date('Y-m-d');
+        }
         $fileSize = trim((string)($payload['file_size'] ?? ($payload['fileSize'] ?? 'PDF')));
         $catMr = trim((string)($payload['category_mr'] ?? ($payload['category'] ?? 'वार्षिक अहवाल')));
         $catEn = Validate::optionalEnglishText($payload['category_en'] ?? ($payload['categoryEn'] ?? 'Annual Report'), 100, true);
@@ -42,8 +45,21 @@ return [
         $summaryEn = Validate::optionalEnglishText($payload['summary_en'] ?? ($payload['summaryEn'] ?? null), 0, true);
         $pdfUrl = trim((string)($payload['pdf_url'] ?? ($payload['pdfPlaceholderUrl'] ?? '#')));
         $coverUrl = trim((string)($payload['cover_image_url'] ?? ($payload['coverImageUrl'] ?? '')));
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $hasDispOrd = array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload);
+        $rawDispOrd = array_key_exists('display_order', $payload) ? $payload['display_order'] : ($payload['displayOrder'] ?? null);
+        if ($hasDispOrd && $rawDispOrd !== null && $rawDispOrd !== '') {
+            $dispOrd = Validate::nonNegativeInt($rawDispOrd);
+            if ($dispOrd === null) {
+                Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
+        } else {
+            $dispOrd = 0;
+        }
         $pub = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : 1;
+
+        if (!Validate::dateYmd($reportDate)) {
+            Response::error('अहवाल दिनांक वैध (YYYY-MM-DD) असावा. (Report date must be a valid YYYY-MM-DD date.)', 400);
+        }
 
         if (empty($titleMr)) {
             Response::error('अहवाल शीर्षक (मराठी) आवश्यक आहे. (Marathi report title is required.)', 400);
@@ -109,7 +125,11 @@ return [
         $periodEn = array_key_exists('period_en', $payload) || array_key_exists('periodEn', $payload)
             ? Validate::optionalEnglishText($payload['period_en'] ?? ($payload['periodEn'] ?? null), 100, true)
             : $existing['period_en'];
+        $hasReportDate = array_key_exists('report_date', $payload) || array_key_exists('date', $payload);
         $reportDate = array_key_exists('report_date', $payload) ? trim((string)$payload['report_date']) : (array_key_exists('date', $payload) ? trim((string)$payload['date']) : $existing['report_date']);
+        if ($hasReportDate && $reportDate !== '' && !Validate::dateYmd($reportDate)) {
+            Response::error('अहवाल दिनांक वैध (YYYY-MM-DD) असावा. (Report date must be a valid YYYY-MM-DD date.)', 400);
+        }
         $fileSize = array_key_exists('file_size', $payload) ? trim((string)$payload['file_size']) : (array_key_exists('fileSize', $payload) ? trim((string)$payload['fileSize']) : $existing['file_size']);
         $catMr = array_key_exists('category_mr', $payload) ? trim((string)$payload['category_mr']) : (array_key_exists('category', $payload) ? trim((string)$payload['category']) : $existing['category_mr']);
         $catEn = array_key_exists('category_en', $payload) || array_key_exists('categoryEn', $payload)
@@ -121,7 +141,16 @@ return [
             : $existing['summary_en'];
         $pdfUrl = array_key_exists('pdf_url', $payload) ? trim((string)$payload['pdf_url']) : (array_key_exists('pdfPlaceholderUrl', $payload) ? trim((string)$payload['pdfPlaceholderUrl']) : $existing['pdf_url']);
         $coverUrl = array_key_exists('cover_image_url', $payload) ? trim((string)$payload['cover_image_url']) : (array_key_exists('coverImageUrl', $payload) ? trim((string)$payload['coverImageUrl']) : $existing['cover_image_url']);
-        $dispOrd = array_key_exists('display_order', $payload) ? (int)$payload['display_order'] : (array_key_exists('displayOrder', $payload) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $hasDispOrd = array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload);
+        $rawDispOrd = array_key_exists('display_order', $payload) ? $payload['display_order'] : ($payload['displayOrder'] ?? null);
+        if ($hasDispOrd && $rawDispOrd !== null && $rawDispOrd !== '') {
+            $dispOrd = Validate::nonNegativeInt($rawDispOrd);
+            if ($dispOrd === null) {
+                Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
+        } else {
+            $dispOrd = (int)$existing['display_order'];
+        }
         $pub = array_key_exists('published', $payload) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
 
         if (empty($titleMr)) {

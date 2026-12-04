@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSanstha } from '../context/SansthaContext';
 import { OfficialItem } from '../types';
 import { useFocusTrap } from '../utils/useFocusTrap';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Award,
   ShieldCheck,
@@ -188,7 +189,7 @@ export const OfficialsView: React.FC = () => {
                       <div className="relative aspect-[4/4] w-full bg-slate-100 overflow-hidden">
                         {official.imageUrl ? (
                           <img
-                            src={official.imageUrl}
+                            src={resolveMediaUrl(official.imageUrl)}
                             alt={name}
                             width={320}
                             height={320}
@@ -405,11 +406,11 @@ export const OfficialsView: React.FC = () => {
           onClick={() => setSelectedOfficial(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 relative text-left"
+            className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 relative text-left"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header Bar with Close Button */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-[#061A3C] to-[#092B60] text-white flex items-center justify-between">
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-[#061A3C] to-[#092B60] text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-[#38BDF8]" />
                 <span className="text-xs font-semibold text-slate-200">
@@ -427,13 +428,13 @@ export const OfficialsView: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 sm:p-8 space-y-5">
+            <div className="p-5 sm:p-8 space-y-5 overflow-y-auto flex-1">
               <div className="flex items-start gap-4 sm:gap-5">
                 {/* Photo or Dignified Monogram */}
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-slate-100 border-2 border-[#0868C9]/30 shrink-0">
                   {selectedOfficial.imageUrl ? (
                     <img
-                      src={selectedOfficial.imageUrl}
+                      src={resolveMediaUrl(selectedOfficial.imageUrl)}
                       alt={lang === 'mr' ? selectedOfficial.name : selectedOfficial.nameEn || selectedOfficial.name}
                       width={96}
                       height={96}

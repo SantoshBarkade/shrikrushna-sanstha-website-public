@@ -20,23 +20,25 @@ export function mapPageSectionFromDb(row: any): PageSectionItem {
   };
 }
 
-export function mapPageSectionToDb(item: Partial<PageSectionItem>): any {
-  return {
-    id: item.id,
-    page_slug: item.pageSlug,
-    section_key: item.sectionKey,
-    title_mr: item.titleMr,
-    title_en: item.titleEn,
-    subtitle_mr: item.subtitleMr ?? null,
-    subtitle_en: item.subtitleEn ?? null,
-    content_mr: item.contentMr,
-    content_en: item.contentEn,
-    image_url: item.imageUrl ?? null,
-    image_alt_mr: item.imageAltMr ?? null,
-    image_alt_en: item.imageAltEn ?? null,
-    display_order: item.displayOrder ?? 0,
-    is_published: item.isPublished ? 1 : 0,
-  };
+export function mapPageSectionToDb(item: Partial<PageSectionItem>): Record<string, any> {
+  const payload: Record<string, any> = {};
+
+  if (item.id !== undefined) payload.id = item.id;
+  if (item.pageSlug !== undefined) payload.page_slug = item.pageSlug;
+  if (item.sectionKey !== undefined) payload.section_key = item.sectionKey;
+  if (item.titleMr !== undefined) payload.title_mr = item.titleMr;
+  if (item.titleEn !== undefined) payload.title_en = item.titleEn;
+  if ('subtitleMr' in item && item.subtitleMr !== undefined) payload.subtitle_mr = item.subtitleMr;
+  if ('subtitleEn' in item && item.subtitleEn !== undefined) payload.subtitle_en = item.subtitleEn;
+  if (item.contentMr !== undefined) payload.content_mr = item.contentMr;
+  if (item.contentEn !== undefined) payload.content_en = item.contentEn;
+  if ('imageUrl' in item && item.imageUrl !== undefined) payload.image_url = item.imageUrl;
+  if ('imageAltMr' in item && item.imageAltMr !== undefined) payload.image_alt_mr = item.imageAltMr;
+  if ('imageAltEn' in item && item.imageAltEn !== undefined) payload.image_alt_en = item.imageAltEn;
+  if (item.displayOrder !== undefined) payload.display_order = item.displayOrder;
+  if (item.isPublished !== undefined) payload.is_published = item.isPublished ? 1 : 0;
+
+  return payload;
 }
 
 export function mapSitePageFromDb(row: any): SitePageItem {

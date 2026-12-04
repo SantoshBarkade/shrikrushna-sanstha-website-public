@@ -84,7 +84,7 @@ export const VolunteerHeader: React.FC<VolunteerHeaderProps> = ({
       </div>
 
       {/* Stat Counters Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => setVolunteerFilter('all')}

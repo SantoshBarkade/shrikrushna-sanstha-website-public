@@ -12,6 +12,7 @@ import {
 import { GalleryAlbumItem, GalleryItem, CategoryKey } from '../../types';
 import { getCategoryLabel } from '../../utils/i18n';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface GalleryAlbumsShowcaseProps {
   lang: 'mr' | 'en';
@@ -97,7 +98,7 @@ export const GalleryAlbumsShowcase: React.FC<GalleryAlbumsShowcaseProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   {alb.coverImageUrl ? (
                     <img
-                      src={alb.coverImageUrl}
+                      src={resolveMediaUrl(alb.coverImageUrl)}
                       alt={alb.title}
                       width={56}
                       height={48}

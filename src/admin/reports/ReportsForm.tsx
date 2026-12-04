@@ -3,6 +3,9 @@ import { FileText, X, Upload, ExternalLink, Loader2 } from 'lucide-react';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField, EnglishOptionalHelp } from '../shared/BilingualTextField';
 import { PDF_INPUT_ACCEPT } from '../shared/constants';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface ReportsFormProps {
   lang: 'mr' | 'en';
@@ -10,6 +13,7 @@ interface ReportsFormProps {
   onCancelEdit: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isSavingReport: boolean;
+  fieldErrors?: FieldErrorMap<'title' | 'period' | 'date' | 'summary' | 'pdfUrl' | 'coverUrl'>;
   repTitle: string;
   setRepTitle: (val: string) => void;
   repTitleEn: string;
@@ -45,6 +49,7 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
   onCancelEdit,
   onSubmit,
   isSavingReport,
+  fieldErrors,
   repTitle,
   setRepTitle,
   repTitleEn,
@@ -100,7 +105,7 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         {/* Titles (MR & EN) */}
         <BilingualTextField
           labelMr={lang === 'mr' ? 'अहवाल शीर्षक (मराठी) *' : 'Report Title (Marathi) *'}
@@ -111,6 +116,7 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
           onChangeEn={setRepTitleEn}
           placeholderMr="उदा. वार्षिक अहवाल २०२४-२५"
           placeholderEn="e.g. Annual Report 2024-25"
+          errorMr={fieldErrors?.title}
           requiredMr
           inputClassName="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
         />
@@ -125,10 +131,14 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
               type="text"
               required
               value={repPeriod}
+              aria-invalid={Boolean(fieldErrors?.period)}
               onChange={(e) => setRepPeriod(e.target.value)}
               placeholder="वर्ष २०२४-२५"
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                fieldErrors?.period ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.period} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -179,9 +189,13 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
             <input
               type="date"
               value={repDate}
+              aria-invalid={Boolean(fieldErrors?.date)}
               onChange={(e) => setRepDate(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                fieldErrors?.date ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.date} />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#244A3A] mb-1">
@@ -207,6 +221,7 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
           onChangeEn={setRepSummaryEn}
           placeholderMr="संस्थेच्या वर्षभरातील उपक्रम, शेती, शिक्षण व आरोग्य कामांचा सविस्तर आढावा..."
           placeholderEn="Detailed overview of agriculture, education, healthcare and community initiatives..."
+          errorMr={fieldErrors?.summary}
           requiredMr
           multiline
           rows={3}
@@ -223,7 +238,7 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
             {repPdfUrl && repPdfUrl !== '#' && (
               <div className="flex items-center gap-2">
                 <a
-                  href={repPdfUrl}
+                  href={resolveMediaUrl(repPdfUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs text-[#244A3A] font-semibold hover:underline bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
@@ -266,10 +281,14 @@ export const ReportsForm: React.FC<ReportsFormProps> = ({
             <input
               type="text"
               value={repPdfUrl}
+              aria-invalid={Boolean(fieldErrors?.pdfUrl)}
               onChange={(e) => setRepPdfUrl(e.target.value)}
               placeholder="https://... किंवा /backend-php-mysql/uploads/reports/..."
-              className="w-full px-3 py-1.5 text-xs bg-white border border-[#D8CEBE] rounded-lg focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3 py-1.5 text-xs bg-white border rounded-lg focus:outline-hidden ${
+                fieldErrors?.pdfUrl ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.pdfUrl} />
           </div>
         </div>
 

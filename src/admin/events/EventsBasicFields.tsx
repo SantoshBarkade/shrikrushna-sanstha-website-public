@@ -4,9 +4,12 @@ import { CATEGORIES } from '../shared/categories';
 import { getCategoryLabel } from '../../utils/i18n';
 import { BilingualTextField, EnglishOptionalHelp } from '../shared/BilingualTextField';
 import { getEventPhase } from '../../utils/eventPhase';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
 
 interface EventsBasicFieldsProps {
   lang: 'mr' | 'en';
+  fieldErrors?: FieldErrorMap<'title' | 'venue' | 'summary' | 'startDate' | 'endDate'>;
   eventTitle: string;
   setEventTitle: (val: string) => void;
   eventTitleEn: string;
@@ -41,6 +44,7 @@ interface EventsBasicFieldsProps {
 
 export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
   lang,
+  fieldErrors,
   eventTitle,
   setEventTitle,
   eventTitleEn,
@@ -84,6 +88,7 @@ export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
         onChangeEn={setEventTitleEn}
         placeholderMr="उदा. वार्षिक शेतकरी मेळावा व कृषी तंत्रज्ञान कार्यशाळा"
         placeholderEn="e.g. Annual Farmers Meet & Agri-Tech Workshop"
+        errorMr={fieldErrors?.title}
         requiredMr
       />
 
@@ -149,9 +154,13 @@ export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
             type="date"
             required
             value={eventStartDate}
+            aria-invalid={Boolean(fieldErrors?.startDate)}
             onChange={(e) => setEventStartDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+            className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+              fieldErrors?.startDate ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={fieldErrors?.startDate} />
         </div>
 
         <div>
@@ -161,9 +170,13 @@ export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
           <input
             type="date"
             value={eventEndDate}
+            aria-invalid={Boolean(fieldErrors?.endDate)}
             onChange={(e) => setEventEndDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+            className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+              fieldErrors?.endDate ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+            }`}
           />
+          <InlineFieldError message={fieldErrors?.endDate} />
         </div>
       </div>
 
@@ -218,6 +231,7 @@ export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
         onChangeEn={setEventVenueEn}
         placeholderMr="उदा. नादरपूर, ता. कन्नड, जि. छत्रपती संभाजीनगर"
         placeholderEn="e.g. Nadarpur, Tahsil Kannad, Dist. Chhatrapati Sambhajinagar"
+        errorMr={fieldErrors?.venue}
         requiredMr
       />
 
@@ -231,6 +245,7 @@ export const EventsBasicFields: React.FC<EventsBasicFieldsProps> = ({
         onChangeEn={setEventSummaryEn}
         placeholderMr="कार्यक्रमाचा मुख्य हेतू व ठळक वैशिष्ट्ये..."
         placeholderEn="Brief summary and key highlights..."
+        errorMr={fieldErrors?.summary}
         requiredMr
         multiline
         rows={2}

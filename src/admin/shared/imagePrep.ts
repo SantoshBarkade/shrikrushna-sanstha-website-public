@@ -3,7 +3,24 @@ import {
   IMAGE_COMPRESSION_QUALITY,
   IMAGE_RESIZE_TRIGGER_BYTES,
   MAX_IMAGE_SIZE_BYTES,
+  MAX_PDF_SIZE_BYTES,
+  ALLOWED_IMAGE_EXTENSIONS,
+  ALLOWED_IMAGE_MIMES,
 } from './constants.ts';
+
+export type UploadFormatMode = 'image' | 'image-or-pdf';
+
+export interface UploadValidationError extends Error {
+  status: number;
+  code: string;
+}
+
+function createValidationError(message: string, status: number, code: string): UploadValidationError {
+  const err = new Error(message) as UploadValidationError;
+  err.status = status;
+  err.code = code;
+  return err;
+}
 
 export interface TargetDimensions {
   width: number;
@@ -95,14 +112,16 @@ export function canvasHasTransparency(ctx: CanvasRenderingContext2D, width: numb
 /**
  * Detects whether a file is in HEIC/HEIF format by extension or ISO BMFF ftyp brand.
  */
-export async function isHeicFile(file: File): Promise<boolean> {
-  if (/\.(heic|heif)$/i.test(file.name)) {
+export async function isHeicFile(file: { name?: string; type?: string; size?: number; slice?: Blob['slice'] }): Promise<boolean> {
+  const fileName = typeof file.name === 'string' ? file.name : '';
+  const fileType = typeof file.type === 'string' ? file.type.toLowerCase() : '';
+  if (/\.(heic|heif)$/i.test(fileName)) {
     return true;
   }
-  if (file.type === 'image/heic' || file.type === 'image/heif') {
+  if (fileType === 'image/heic' || fileType === 'image/heif') {
     return true;
   }
-  if (file.size >= 12 && typeof file.slice === 'function') {
+  if (typeof file.size === 'number' && file.size >= 12 && typeof file.slice === 'function') {
     try {
       const buffer = await file.slice(0, 32).arrayBuffer();
       const bytes = new Uint8Array(buffer);
@@ -126,6 +145,126 @@ export async function isHeicFile(file: File): Promise<boolean> {
 }
 
 /**
+ * Detects whether a file is SVG/SVGZ by extension, MIME, or content header.
+ */
+export async function isSvgFile(file: { name?: string; type?: string; size?: number; slice?: Blob['slice'] }): Promise<boolean> {
+  const fileName = typeof file.name === 'string' ? file.name : '';
+  const fileType = typeof file.type === 'string' ? file.type.toLowerCase() : '';
+  if (/\.(svg|svgz)$/i.test(fileName) || fileType === 'image/svg+xml') {
+    return true;
+  }
+  if (typeof file.size === 'number' && file.size > 0 && typeof file.slice === 'function') {
+    try {
+      const sliceLen = Math.min(file.size, 512);
+      const buffer = await file.slice(0, sliceLen).arrayBuffer();
+      const sample = new TextDecoder().decode(new Uint8Array(buffer));
+      if (/<svg\b/i.test(sample)) {
+        return true;
+      }
+    } catch {
+      // Ignore read errors
+    }
+  }
+  return false;
+}
+
+/**
+ * Client-side pre-upload validation for format, dangerous types, and emptiness.
+ */
+export async function validateUploadFileBeforeRequest(
+  file: { name?: string; type?: string; size?: number; slice?: Blob['slice'] },
+  mode: UploadFormatMode = 'image'
+): Promise<void> {
+  if (!file || typeof file.size !== 'number' || file.size <= 0) {
+    throw createValidationError(
+      'फाइल रिक्त किंवा अमान्य आहे. (File is empty or invalid.)',
+      400,
+      'EMPTY_FILE'
+    );
+  }
+
+  if (await isHeicFile(file)) {
+    throw createValidationError(
+      "HEIC फोटो थेट अपलोड करता येत नाही. फोटो JPG म्हणून सेव्ह करा किंवा कॅमेरा सेटिंग्जमध्ये 'Most Compatible' निवडा. (UNSUPPORTED_HEIC)",
+      415,
+      'UNSUPPORTED_HEIC'
+    );
+  }
+
+  if (await isSvgFile(file)) {
+    throw createValidationError(
+      'SVG फाइल सुरक्षिततेच्या कारणास्तव अपलोड करता येत नाही. कृपया JPG, PNG, WebP किंवा GIF फोटो निवडा. (SVG images are not supported for security reasons. Please choose JPG, PNG, WebP, or GIF.)',
+      415,
+      'UNSUPPORTED_SVG'
+    );
+  }
+
+  const fileName = typeof file.name === 'string' ? file.name.trim() : '';
+  const ext = fileName.includes('.') ? (fileName.split('.').pop() || '').toLowerCase() : '';
+  const allowedExts: readonly string[] =
+    mode === 'image-or-pdf' ? [...ALLOWED_IMAGE_EXTENSIONS, 'pdf'] : ALLOWED_IMAGE_EXTENSIONS;
+
+  if (!ext || !allowedExts.includes(ext)) {
+    const msg =
+      mode === 'image-or-pdf'
+        ? 'ही फाईल समर्थित नाही. PDF, JPG, PNG, WebP किंवा GIF निवडा. (This file is not supported. Please choose PDF, JPG, PNG, WebP, or GIF.)'
+        : 'ही फाईल समर्थित नाही. JPG, PNG, WebP किंवा GIF फोटो निवडा. (This file is not supported. Please choose a JPG, PNG, WebP, or GIF photo.)';
+    throw createValidationError(msg, 415, 'UNSUPPORTED_FORMAT');
+  }
+
+  const fileType = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
+  if (ext === 'pdf') {
+    if (
+      fileType &&
+      !['application/pdf', 'application/x-pdf', 'application/acrobat', 'application/vnd.pdf'].includes(fileType)
+    ) {
+      throw createValidationError(
+        'ही PDF फाईल वाचता आली नाही. दुसरी PDF निवडा किंवा फाईल पुन्हा सेव्ह करून पाहा. (This PDF could not be read.)',
+        415,
+        'UNREADABLE_PDF'
+      );
+    }
+    if (file.size > MAX_PDF_SIZE_BYTES) {
+      throw createValidationError(
+        'PDF फाइल आकार १५MB पेक्षा जास्त असू शकत नाही. (PDF size exceeds 15MB.)',
+        413,
+        'FILE_TOO_LARGE'
+      );
+    }
+    return;
+  }
+
+  if (fileType && !([...ALLOWED_IMAGE_MIMES, 'image/pjpeg', 'image/jpg'] as string[]).includes(fileType)) {
+    throw createValidationError(
+      'ही फाईल समर्थित नाही. JPG, PNG, WebP किंवा GIF फोटो निवडा. (Unsupported image format.)',
+      415,
+      'UNSUPPORTED_FORMAT'
+    );
+  }
+}
+
+/**
+ * Ensures image/PDF file size respects server limits after client compression.
+ */
+export function validatePreparedUploadSize(
+  file: { name?: string; type?: string; size: number },
+  mode: UploadFormatMode = 'image'
+): void {
+  const fileName = typeof file.name === 'string' ? file.name.trim() : '';
+  const isPdf = mode === 'image-or-pdf' && (/\.pdf$/i.test(fileName) || file.type === 'application/pdf');
+  const limit = isPdf ? MAX_PDF_SIZE_BYTES : MAX_IMAGE_SIZE_BYTES;
+  if (file.size > limit) {
+    throw createValidationError(
+      isPdf
+        ? 'PDF फाइल आकार १५MB पेक्षा जास्त असू शकत नाही. (PDF size exceeds 15MB.)'
+        : 'फाइल आकार ५MB पेक्षा जास्त असू शकत नाही. (Image size exceeds 5MB limit.)',
+      413,
+      'FILE_TOO_LARGE'
+    );
+  }
+}
+
+/**
  * Prepares an image for upload: resizes large photos (>2000px or >1.5MB) to fit within
  * 2000px and 5MB using client canvas, preserving PNG transparency and EXIF orientation.
  */
@@ -134,9 +273,19 @@ export async function prepareImageForUpload(
   options?: ImagePrepOptions
 ): Promise<File> {
   if (await isHeicFile(file)) {
-    const err = new Error("HEIC फोटो थेट अपलोड करता येत नाही. फोटो JPG म्हणून सेव्ह करा किंवा कॅमेरा सेटिंग्जमध्ये 'Most Compatible' निवडा. (UNSUPPORTED_HEIC)");
-    (err as { code?: string }).code = 'UNSUPPORTED_HEIC';
-    throw err;
+    throw createValidationError(
+      "HEIC फोटो थेट अपलोड करता येत नाही. फोटो JPG म्हणून सेव्ह करा किंवा कॅमेरा सेटिंग्जमध्ये 'Most Compatible' निवडा. (UNSUPPORTED_HEIC)",
+      415,
+      'UNSUPPORTED_HEIC'
+    );
+  }
+
+  if (await isSvgFile(file)) {
+    throw createValidationError(
+      'SVG फाइल सुरक्षिततेच्या कारणास्तव अपलोड करता येत नाही. कृपया JPG, PNG, WebP किंवा GIF फोटो निवडा.',
+      415,
+      'UNSUPPORTED_SVG'
+    );
   }
 
   const maxDim = options?.maxDimension ?? MAX_IMAGE_DIMENSION;
@@ -144,9 +293,14 @@ export async function prepareImageForUpload(
   const triggerBytes = options?.maxSizeThresholdBytes ?? IMAGE_RESIZE_TRIGGER_BYTES;
   const maxAllowedBytes = options?.maxAllowedSizeBytes ?? MAX_IMAGE_SIZE_BYTES;
 
-  // Ignore non-image files (e.g. PDFs, videos)
-  const isImageMime = file.type.startsWith('image/');
-  const isImageExt = /\.(jpe?g|png|webp|jfif|heic|heif)$/i.test(file.name);
+  // Preserve animated GIFs and bypass non-raster files (PDFs, MP4s)
+  const fileName = typeof file.name === 'string' ? file.name : '';
+  const fileType = typeof file.type === 'string' ? file.type : '';
+  if (fileType === 'image/gif' || /\.gif$/i.test(fileName)) {
+    return file;
+  }
+  const isImageMime = fileType.startsWith('image/');
+  const isImageExt = /\.(jpe?g|png|webp|jfif|heic|heif)$/i.test(fileName);
   if (!isImageMime && !isImageExt) {
     return file;
   }

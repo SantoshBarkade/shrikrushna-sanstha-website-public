@@ -3,6 +3,8 @@ import { AlertCircle } from 'lucide-react';
 import { OfficialsPhotoField } from './OfficialsPhotoField';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
 
 interface OfficialsFormProps {
   lang: 'mr' | 'en';
@@ -11,6 +13,7 @@ interface OfficialsFormProps {
   onSubmit: (e: React.FormEvent) => void;
   isSavingOfficial: boolean;
   officialFormError: string | null;
+  fieldErrors?: FieldErrorMap<'name' | 'role' | 'displayOrder' | 'photoUrl'>;
   offName: string;
   setOffName: (v: string) => void;
   offNameEn: string;
@@ -29,6 +32,7 @@ interface OfficialsFormProps {
   setOffPublished: (v: boolean) => void;
   offImageUrl: string;
   setOffImageUrl: (v: string) => void;
+  onClearPhoto?: () => void;
   offPhotoSource: 'upload' | 'url';
   setOffPhotoSource: (s: 'upload' | 'url') => void;
   isUploadingOffPhoto: boolean;
@@ -49,6 +53,7 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
   onSubmit,
   isSavingOfficial,
   officialFormError,
+  fieldErrors,
   offName,
   setOffName,
   offNameEn,
@@ -67,6 +72,7 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
   setOffPublished,
   offImageUrl,
   setOffImageUrl,
+  onClearPhoto,
   offPhotoSource,
   setOffPhotoSource,
   isUploadingOffPhoto,
@@ -116,7 +122,7 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         <BilingualTextField
           labelMr={lang === 'mr' ? 'पदाधिकाऱ्याचे पूर्ण नाव (मराठी) *' : 'Full Name (Marathi) *'}
           labelEn={lang === 'mr' ? 'नाव (English)' : 'Full Name (English)'}
@@ -126,6 +132,7 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
           onChangeEn={setOffNameEn}
           placeholderMr="उदा. श्री. दिलीप निकम"
           placeholderEn="e.g. Shri. Dilip Nikam"
+          errorMr={fieldErrors?.name}
           requiredMr
           inputClassName="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
         />
@@ -139,6 +146,7 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
           onChangeEn={setOffRoleEn}
           placeholderMr="उदा. अध्यक्ष / सचिव / कोषाध्यक्ष"
           placeholderEn="e.g. President / Secretary"
+          errorMr={fieldErrors?.role}
           requiredMr
           inputClassName="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
         />
@@ -152,9 +160,13 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
               type="number"
               min="0"
               value={offDisplayOrder}
+              aria-invalid={Boolean(fieldErrors?.displayOrder)}
               onChange={(e) => setOffDisplayOrder(parseInt(e.target.value, 10) || 0)}
-              className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                fieldErrors?.displayOrder ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.displayOrder} />
           </div>
         </div>
 
@@ -165,6 +177,8 @@ export const OfficialsForm: React.FC<OfficialsFormProps> = ({
           offNameEn={offNameEn}
           offImageUrl={offImageUrl}
           setOffImageUrl={setOffImageUrl}
+          onClearPhoto={onClearPhoto}
+          photoUrlFieldError={fieldErrors?.photoUrl}
           offPhotoSource={offPhotoSource}
           setOffPhotoSource={setOffPhotoSource}
           isUploadingOffPhoto={isUploadingOffPhoto}

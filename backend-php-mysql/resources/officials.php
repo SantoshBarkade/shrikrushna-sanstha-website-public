@@ -38,7 +38,16 @@ return [
         $bioEn  = Validate::optionalEnglishText($payload['bio_en'] ?? ($payload['bioEn'] ?? null), 0, false);
         $phone  = trim((string)($payload['phone'] ?? ''));
         $imgUrl = trim((string)($payload['image_url'] ?? ($payload['imageUrl'] ?? '')));
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : 0);
+        $hasDispOrd = array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload);
+        $rawDispOrd = array_key_exists('display_order', $payload) ? $payload['display_order'] : ($payload['displayOrder'] ?? null);
+        if ($hasDispOrd && $rawDispOrd !== null && $rawDispOrd !== '') {
+            $dispOrd = Validate::nonNegativeInt($rawDispOrd);
+            if ($dispOrd === null) {
+                Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
+        } else {
+            $dispOrd = 0;
+        }
         $pub    = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : 1;
 
         if (empty($nameMr)) {
@@ -59,8 +68,13 @@ return [
             Response::error('Phone number must be <= 50 characters.', 400);
         }
 
-        if (empty($imgUrl) || !Validate::imageUrl($imgUrl)) {
-            Response::error('वैध HTTPS फोटो लिंक आवश्यक आहे. (Valid HTTPS image URL is required.)', 400);
+        if (!empty($imgUrl)) {
+            if (!Validate::imageUrl($imgUrl)) {
+                Response::error('वैध HTTPS फोटो लिंक आवश्यक आहे. (Valid HTTPS image URL is required.)', 400);
+            }
+            $imgUrl = mb_substr($imgUrl, 0, 500, 'UTF-8');
+        } else {
+            $imgUrl = null;
         }
 
         $id = trim((string)($payload['id'] ?? ''));
@@ -100,8 +114,21 @@ return [
             ? Validate::optionalEnglishText($payload['bio_en'] ?? ($payload['bioEn'] ?? null), 0, false)
             : $existing['bio_en'];
         $phone  = array_key_exists('phone', $payload) ? trim((string)$payload['phone']) : $existing['phone'];
-        $imgUrl = isset($payload['image_url']) ? trim((string)$payload['image_url']) : (isset($payload['imageUrl']) ? trim((string)$payload['imageUrl']) : $existing['image_url']);
-        $dispOrd= isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $imgUrl = array_key_exists('image_url', $payload)
+            ? trim((string)($payload['image_url'] ?? ''))
+            : (array_key_exists('imageUrl', $payload)
+                ? trim((string)($payload['imageUrl'] ?? ''))
+                : ($existing['image_url'] ?? ''));
+        $hasDispOrd = array_key_exists('display_order', $payload) || array_key_exists('displayOrder', $payload);
+        $rawDispOrd = array_key_exists('display_order', $payload) ? $payload['display_order'] : ($payload['displayOrder'] ?? null);
+        if ($hasDispOrd && $rawDispOrd !== null && $rawDispOrd !== '') {
+            $dispOrd = Validate::nonNegativeInt($rawDispOrd);
+            if ($dispOrd === null) {
+                Response::error('क्रम क्रमांक ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+            }
+        } else {
+            $dispOrd = (int)$existing['display_order'];
+        }
         $pub    = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
 
         if (empty($nameMr)) {
@@ -122,8 +149,13 @@ return [
             Response::error('Phone number must be <= 50 characters.', 400);
         }
 
-        if (empty($imgUrl) || !Validate::imageUrl($imgUrl)) {
-            Response::error('वैध HTTPS फोटो लिंक आवश्यक आहे. (Valid HTTPS image URL is required.)', 400);
+        if (!empty($imgUrl)) {
+            if (!Validate::imageUrl($imgUrl)) {
+                Response::error('वैध HTTPS फोटो लिंक आवश्यक आहे. (Valid HTTPS image URL is required.)', 400);
+            }
+            $imgUrl = mb_substr($imgUrl, 0, 500, 'UTF-8');
+        } else {
+            $imgUrl = null;
         }
 
         return [

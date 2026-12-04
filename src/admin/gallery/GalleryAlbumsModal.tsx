@@ -7,6 +7,8 @@ import { GalleryAlbumsHandle } from './useGalleryAlbums';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField, EnglishOptionalHelp } from '../shared/BilingualTextField';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface GalleryAlbumsModalProps {
   albums: GalleryAlbumsHandle;
@@ -41,7 +43,7 @@ export const GalleryAlbumsModal: React.FC<GalleryAlbumsModalProps> = ({ albums, 
           </button>
         </div>
 
-        <form onSubmit={albums.handleSaveAlbum} className="space-y-4">
+        <form noValidate onSubmit={albums.handleSaveAlbum} className="space-y-4">
           <BilingualTextField
             labelMr={lang === 'mr' ? 'अल्बम नाव (मराठी) *' : 'Album Title (Marathi) *'}
             labelEn={lang === 'mr' ? 'अल्बम नाव (English)' : 'Album Title (English)'}
@@ -51,6 +53,7 @@ export const GalleryAlbumsModal: React.FC<GalleryAlbumsModalProps> = ({ albums, 
             onChangeEn={albums.setAlbumTitleEn}
             placeholderMr="उदा. शिक्षण व बाल विकास"
             placeholderEn="e.g. Education & Child Development"
+            errorMr={albums.albumErrors?.title}
             requiredMr
             inputClassName="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl"
           />
@@ -79,9 +82,13 @@ export const GalleryAlbumsModal: React.FC<GalleryAlbumsModalProps> = ({ albums, 
               <input
                 type="date"
                 value={albums.albumEventDate}
+                aria-invalid={Boolean(albums.albumErrors?.eventDate)}
                 onChange={(e) => albums.setAlbumEventDate(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl"
+                className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl ${
+                  albums.albumErrors?.eventDate ? 'border-[#C84B31]' : 'border-[#D8CEBE]'
+                }`}
               />
+              <InlineFieldError message={albums.albumErrors?.eventDate} />
             </div>
           </div>
 
@@ -205,7 +212,7 @@ export const GalleryAlbumsModal: React.FC<GalleryAlbumsModalProps> = ({ albums, 
             {albums.albumCoverUrl && (
               <div className="mt-2 relative inline-block">
                 <img
-                  src={albums.albumCoverUrl}
+                  src={resolveMediaUrl(albums.albumCoverUrl)}
                   alt="Cover Preview"
                   className="w-24 h-16 object-cover rounded-lg border border-[#D8CEBE]"
                 />

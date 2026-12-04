@@ -3,6 +3,13 @@ import { useSanstha } from '../../context/SansthaContext';
 import { PageSectionItem } from '../../types';
 import { ApiClient } from '../../api';
 import { formatUploadErrorMessage } from '../shared/uploadErrors';
+import {
+  FieldErrorMap,
+  hasFieldErrors,
+  validateImageSourceUrl,
+  validateNonNegativeInt,
+  validateRequiredText,
+} from '../../utils/adminValidation';
 
 export interface UsePagesSectionsProps {
   lang: 'mr' | 'en';
@@ -29,6 +36,10 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
   const [pageMetaDescEn, setPageMetaDescEn] = useState<string>('');
   const [isSavingPageMeta, setIsSavingPageMeta] = useState<boolean>(false);
   const [isPageMetaOpen, setIsPageMetaOpen] = useState<boolean>(false);
+  const [pageMetaTitleError, setPageMetaTitleError] = useState<string | null>(null);
+  const [sectionErrors, setSectionErrors] = useState<
+    FieldErrorMap<'sectionKey' | 'titleMr' | 'contentMr' | 'imageUrl' | 'displayOrder'>
+  >({});
 
   useEffect(() => {
     if (activePageItem) {
@@ -46,6 +57,19 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
 
   const handleSavePageMeta = async (e: React.FormEvent) => {
     e.preventDefault();
+    const titleErr = validateRequiredText(
+      pageTitleMr,
+      lang,
+      'पृष्ठ शीर्षक (मराठी)',
+      'Page Title (Marathi)',
+      255
+    );
+    if (titleErr) {
+      setPageMetaTitleError(titleErr);
+      showToast(titleErr);
+      return;
+    }
+    setPageMetaTitleError(null);
     setIsSavingPageMeta(true);
     try {
       const res = await updateSitePage(selectedPageSlug, {
@@ -106,6 +130,7 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
     setFormImageAltEn('');
     setFormDisplayOrder(currentSections.length * 10);
     setFormIsPublished(true);
+    setSectionErrors({});
   };
 
   const openAddModal = () => {
@@ -128,6 +153,7 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
     setFormImageAltEn(sec.imageAltEn || '');
     setFormDisplayOrder(sec.displayOrder || 0);
     setFormIsPublished(sec.isPublished);
+    setSectionErrors({});
     setIsModalOpen(true);
   };
 
@@ -151,17 +177,32 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
   const handleSaveSection = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formTitleMr.trim()) {
-      showToast(lang === 'mr' ? 'कृपया मराठी शीर्षक प्रविष्ट करा.' : 'Please enter Marathi title.');
-      return;
+    const trimmedKey = formSectionKey.trim();
+    let sectionKeyError: string | undefined;
+    if (trimmedKey && !/^[a-zA-Z0-9_-]{2,80}$/.test(trimmedKey)) {
+      sectionKeyError =
+        lang === 'mr'
+          ? 'सेक्शन की मध्ये केवळ इंग्रजी अक्षरे, अंक, _ किंवा - वापरता येतील.'
+          : 'Section key must use letters, digits, underscores, or hyphens (2-80 chars).';
     }
-    if (!formContentMr.trim()) {
-      showToast(lang === 'mr' ? 'कृपया मराठी मजकूर प्रविष्ट करा.' : 'Please enter Marathi content.');
+
+    const nextErrors: FieldErrorMap<'sectionKey' | 'titleMr' | 'contentMr' | 'imageUrl' | 'displayOrder'> = {
+      sectionKey: sectionKeyError,
+      titleMr: validateRequiredText(formTitleMr, lang, 'विभाग शीर्षक (मराठी)', 'Section Title (Marathi)', 255) || undefined,
+      contentMr: validateRequiredText(formContentMr, lang, 'विभाग मजकूर (मराठी)', 'Section Content (Marathi)') || undefined,
+      imageUrl: validateImageSourceUrl(formImageUrl, lang, { required: false, maxLength: 500 }) || undefined,
+      displayOrder: validateNonNegativeInt(formDisplayOrder, lang, 'क्रमवारी क्रमांक', 'Display Order') || undefined,
+    };
+
+    setSectionErrors(nextErrors);
+    if (hasFieldErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean);
+      if (firstErr) showToast(firstErr);
       return;
     }
 
     const sectionKeyFinal =
-      formSectionKey.trim() ||
+      trimmedKey ||
       `${formPageSlug}_sec_${Date.now().toString(36)}`;
 
     setIsSaving(true);
@@ -278,7 +319,13 @@ export function usePagesSections({ lang, showToast }: UsePagesSectionsProps) {
     isDeleting,
     isUploadingImage,
     pageTitleMr,
-    setPageTitleMr,
+    setPageTitleMr: (v: string) => {
+      setPageTitleMr(v);
+      if (pageMetaTitleError) setPageMetaTitleError(null);
+    },
+    pageMetaTitleError,
+    sectionErrors,
+    setSectionErrors,
     pageTitleEn,
     setPageTitleEn,
     pageMetaDescMr,

@@ -38,7 +38,7 @@ class Response {
             header('X-Frame-Options: SAMEORIGIN');
             header('Referrer-Policy: strict-origin-when-cross-origin');
         }
-        echo json_encode($res, JSON_UNESCAPED_UNICODE);
+        echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         exit();
     }
 
@@ -63,7 +63,7 @@ class Response {
             header('X-Frame-Options: SAMEORIGIN');
             header('Referrer-Policy: strict-origin-when-cross-origin');
         }
-        echo json_encode($res, JSON_UNESCAPED_UNICODE);
+        echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         exit();
     }
 

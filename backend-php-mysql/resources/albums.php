@@ -68,7 +68,7 @@ return [
             'description_mr'  => !empty($descMr) ? $descMr : null,
             'description_en'  => !empty($descEn) ? $descEn : null,
             'category'        => mb_substr($cat, 0, 100, 'UTF-8'),
-            'cover_image_url' => !empty($covUrl) ? mb_substr($covUrl, 0, 500, 'UTF-8') : '',
+            'cover_image_url' => !empty($covUrl) ? mb_substr($covUrl, 0, 500, 'UTF-8') : null,
             'event_date'      => !empty($evDate) ? $evDate : null,
             'display_mode'    => $dispMode,
             'display_order'   => $dispOrd,
@@ -85,10 +85,18 @@ return [
             ? Validate::optionalEnglishText($payload['description_en'] ?? ($payload['descriptionEn'] ?? null), 0, false)
             : $existing['description_en'];
         $cat     = isset($payload['category']) ? trim((string)$payload['category']) : $existing['category'];
-        $covUrl  = array_key_exists('cover_image_url', $payload) ? trim((string)$payload['cover_image_url']) : (array_key_exists('coverImageUrl', $payload) ? trim((string)$payload['coverImageUrl']) : $existing['cover_image_url']);
+        $covUrl  = array_key_exists('cover_image_url', $payload)
+            ? trim((string)($payload['cover_image_url'] ?? ''))
+            : (array_key_exists('coverImageUrl', $payload)
+                ? trim((string)($payload['coverImageUrl'] ?? ''))
+                : ($existing['cover_image_url'] ?? ''));
         $evDate  = array_key_exists('event_date', $payload) ? trim((string)$payload['event_date']) : (array_key_exists('eventDate', $payload) ? trim((string)$payload['eventDate']) : $existing['event_date']);
         $dispMode= isset($payload['display_mode']) ? strtolower(trim((string)$payload['display_mode'])) : (isset($payload['displayMode']) ? strtolower(trim((string)$payload['displayMode'])) : $existing['display_mode']);
-        $dispOrd = isset($payload['display_order']) ? (int)$payload['display_order'] : (isset($payload['displayOrder']) ? (int)$payload['displayOrder'] : (int)$existing['display_order']);
+        $dispOrdRaw = $payload['display_order'] ?? ($payload['displayOrder'] ?? $existing['display_order']);
+        if (Validate::nonNegativeInt($dispOrdRaw) === null) {
+            Response::error('प्रदर्शन क्रम ० किंवा त्यापेक्षा मोठा पूर्णांक असावा. (Display order must be a non-negative integer.)', 400);
+        }
+        $dispOrd = (int)$dispOrdRaw;
         $pub     = isset($payload['published']) ? ((bool)$payload['published'] ? 1 : 0) : (int)$existing['published'];
 
         if (empty($titleMr)) {
@@ -96,6 +104,9 @@ return [
         }
         if (mb_strlen($titleMr, 'UTF-8') > 255) {
             Response::error('शीर्षक २५५ अक्षरांपेक्षा लहान असावे.', 400);
+        }
+        if (!empty($evDate) && !Validate::dateYmd($evDate)) {
+            Response::error('अवैध कार्यक्रम तारीख स्वरूप (YYYY-MM-DD आवश्यक). (Invalid event date format.)', 400);
         }
 
         if (!in_array($dispMode, ['grid', 'carousel'], true)) {
@@ -112,7 +123,7 @@ return [
             'description_mr'  => !empty($descMr) ? $descMr : null,
             'description_en'  => !empty($descEn) ? $descEn : null,
             'category'        => mb_substr($cat, 0, 100, 'UTF-8'),
-            'cover_image_url' => !empty($covUrl) ? mb_substr($covUrl, 0, 500, 'UTF-8') : '',
+            'cover_image_url' => !empty($covUrl) ? mb_substr($covUrl, 0, 500, 'UTF-8') : null,
             'event_date'      => !empty($evDate) ? $evDate : null,
             'display_mode'    => $dispMode,
             'display_order'   => $dispOrd,

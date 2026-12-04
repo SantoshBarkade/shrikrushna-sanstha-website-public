@@ -1,14 +1,18 @@
-import React from 'react';
-import { Video, Film, AlertCircle, Upload } from 'lucide-react';
+import React, { useState } from 'react';
+import { Video, Film, AlertCircle, Upload, Loader2 } from 'lucide-react';
 import { CategoryKey } from '../../types';
 import { CATEGORIES } from '../shared/categories';
-import { readAndCompressImage } from '../shared/readAndCompressImage';
+import { ApiClient } from '../../api';
+import { formatUploadErrorMessage } from '../shared/uploadErrors';
 import { getCategoryLabel } from '../../utils/i18n';
 import { getYouTubeThumbnail, isYouTubeUrl, VideoSourceChoice } from '../../utils/youtube';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField } from '../shared/BilingualTextField';
 import { VideoFileUpload } from './VideoFileUpload';
 import { IMAGE_INPUT_ACCEPT } from '../shared/constants';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface VideoFormProps {
   lang: 'mr' | 'en';
@@ -16,6 +20,7 @@ interface VideoFormProps {
   videoSourceType: VideoSourceChoice;
   ytUrl: string;
   videoUrlError: string | null;
+  fieldErrors?: FieldErrorMap<'title' | 'coverUrl'>;
   vidTitle: string;
   vidTitleEn: string;
   vidCategory: CategoryKey;
@@ -39,13 +44,15 @@ interface VideoFormProps {
   onVidDescChange: (desc: string) => void;
   onVidDescEnChange: (descEn: string) => void;
   onVidCoverUrlChange: (coverUrl: string) => void;
+  onClearCover?: () => void;
   onVidFeaturedChange: (featured: boolean) => void;
   onVidPublishedChange: (published: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
+  showToast?: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const VideoForm: React.FC<VideoFormProps> = ({
-  lang, editingVideoId, videoSourceType, ytUrl, videoUrlError,
+  lang, editingVideoId, videoSourceType, ytUrl, videoUrlError, fieldErrors,
   vidTitle, vidTitleEn, vidCategory, vidDesc, vidDescEn,
   vidCoverUrl, vidFeatured, vidPublished, isSavingVideo,
   isUploadingVideo = false, setIsUploadingVideo, videoUploadProgress = 0,
@@ -53,8 +60,13 @@ export const VideoForm: React.FC<VideoFormProps> = ({
   onCancelEdit, onSelectVideoSource, onVideoUrlChange,
   onVidTitleChange, onVidTitleEnChange, onVidCategoryChange,
   onVidDescChange, onVidDescEnChange, onVidCoverUrlChange,
-  onVidFeaturedChange, onVidPublishedChange, onSubmit,
+  onClearCover,
+  onVidFeaturedChange, onVidPublishedChange, onSubmit, showToast,
 }) => {
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverUploadProgress, setCoverUploadProgress] = useState(0);
+  const [coverUploadError, setCoverUploadError] = useState<string | null>(null);
+
   return (
     <div className="bg-white p-6 rounded-2xl border border-[#E2DACB] space-y-5">
       <div className="flex items-center justify-between">
@@ -74,7 +86,7 @@ export const VideoForm: React.FC<VideoFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-5">
+      <form noValidate onSubmit={onSubmit} className="space-y-5">
         {/* Video Source Selector */}
         <div>
           <label className="block text-xs font-bold text-[#244A3A] mb-1.5">
@@ -94,8 +106,8 @@ export const VideoForm: React.FC<VideoFormProps> = ({
                 <Video className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'YouTube व्हिडिओ' : 'YouTube Video'}</div>
-                <div className="text-[11px] text-[#6E7B73]">watch, embed, shorts</div>
+                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'YouTube लिंक' : 'YouTube Link'}</div>
+                <div className="text-[11px] text-[#6E7B73]">{lang === 'mr' ? 'YouTube watch, share किंवा shorts दुवा' : 'Paste YouTube watch, share, or shorts URL'}</div>
               </div>
             </button>
 
@@ -112,8 +124,8 @@ export const VideoForm: React.FC<VideoFormProps> = ({
                 <Film className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'थेट व्हिडिओ लिंक (MP4)' : 'Direct Video Link'}</div>
-                <div className="text-[11px] text-[#6E7B73]">.mp4, .webm, .mov</div>
+                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'बाह्य व्हिडिओ लिंक' : 'External Video Link'}</div>
+                <div className="text-[11px] text-[#6E7B73]">{lang === 'mr' ? 'थेट .mp4, .webm किंवा .mov HTTPS दुवा' : 'Direct HTTPS URL (.mp4, .webm, .mov)'}</div>
               </div>
             </button>
 
@@ -130,8 +142,8 @@ export const VideoForm: React.FC<VideoFormProps> = ({
                 <Upload className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'व्हिडिओ फाइल अपलोड' : 'Upload File'}</div>
-                <div className="text-[11px] text-[#6E7B73]">.mp4, १०० MB, ५ मि.</div>
+                <div className="font-bold text-xs sm:text-sm">{lang === 'mr' ? 'व्हिडिओ फाइल अपलोड करा' : 'Upload Video File'}</div>
+                <div className="text-[11px] text-[#6E7B73]">{lang === 'mr' ? 'सर्व्हरवर .mp4 फाइल (कमाल १०० MB, ५ मि.)' : 'Upload .mp4 to server (max 100 MB, 5 min)'}</div>
               </div>
             </button>
           </div>
@@ -216,6 +228,7 @@ export const VideoForm: React.FC<VideoFormProps> = ({
           onChangeEn={onVidTitleEnChange}
           placeholderMr={lang === 'mr' ? 'उदा. CSC बाल विद्यालय उपक्रम व्हिडिओ' : 'Enter Marathi title'}
           placeholderEn="e.g. CSC Bal Vidyalaya Joyful Learning Documentary"
+          errorMr={fieldErrors?.title}
           requiredMr
           inputClassName="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
         />
@@ -241,18 +254,56 @@ export const VideoForm: React.FC<VideoFormProps> = ({
             {lang === 'mr' ? 'व्हिडिओ कव्हर फोटो (Cover Photo)' : 'Video Cover Photo (Upload File or Link)'}
           </label>
           <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#EAF2EC] text-[#244A3A] border border-[#C5DDD0] rounded-xl text-xs font-bold cursor-pointer hover:bg-[#d8e8dc] shrink-0">
-              <Upload className="w-4 h-4" />
-              <span>{lang === 'mr' ? 'कव्हर फोटो निवडा' : 'Upload Cover Image'}</span>
+            <label
+              className={`inline-flex items-center gap-2 px-4 py-2.5 bg-[#EAF2EC] text-[#244A3A] border border-[#C5DDD0] rounded-xl text-xs font-bold shrink-0 ${
+                isUploadingCover ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#d8e8dc]'
+              }`}
+            >
+              {isUploadingCover ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4" />
+              )}
+              <span>
+                {isUploadingCover
+                  ? lang === 'mr'
+                    ? `अपलोड (${coverUploadProgress}%)`
+                    : `Uploading (${coverUploadProgress}%)`
+                  : lang === 'mr'
+                  ? 'कव्हर फोटो निवडा'
+                  : 'Upload Cover Image'}
+              </span>
               <input
                 type="file"
                 accept={IMAGE_INPUT_ACCEPT}
+                disabled={isUploadingCover}
                 className="hidden"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (file) {
-                    const dataUrl = await readAndCompressImage(file);
-                    onVidCoverUrlChange(dataUrl);
+                  if (!file) return;
+                  setIsUploadingCover(true);
+                  setCoverUploadProgress(15);
+                  setCoverUploadError(null);
+                  try {
+                    const res = await ApiClient.uploadImage(
+                      file,
+                      (pct) => setCoverUploadProgress(pct),
+                      'videos'
+                    );
+                    onVidCoverUrlChange(res.url);
+                    setCoverUploadProgress(100);
+                    showToast?.(
+                      lang === 'mr'
+                        ? 'व्हिडिओ कव्हर फोटो अपलोड झाला!'
+                        : 'Video cover image uploaded successfully!'
+                    );
+                  } catch (err: unknown) {
+                    const errMsg = formatUploadErrorMessage(err, lang);
+                    setCoverUploadError(errMsg);
+                    showToast?.(errMsg, 'error');
+                  } finally {
+                    setIsUploadingCover(false);
+                    e.target.value = '';
                   }
                 }}
               />
@@ -260,22 +311,35 @@ export const VideoForm: React.FC<VideoFormProps> = ({
             <input
               type="text"
               value={vidCoverUrl}
-              onChange={(e) => onVidCoverUrlChange(e.target.value)}
+              aria-invalid={Boolean(coverUploadError || fieldErrors?.coverUrl)}
+              onChange={(e) => {
+                onVidCoverUrlChange(e.target.value);
+                setCoverUploadError(null);
+              }}
               placeholder={lang === 'mr' ? 'किंवा कव्हर फोटोची लिंक टाका' : 'Or paste cover image link'}
-              className="w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:bg-white focus:outline-hidden focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs bg-[#FAF8F3] border rounded-xl focus:bg-white focus:outline-hidden ${
+                coverUploadError || fieldErrors?.coverUrl ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
           </div>
+          <InlineFieldError message={coverUploadError || fieldErrors?.coverUrl} />
           {(vidCoverUrl || (isYouTubeUrl(ytUrl) && getYouTubeThumbnail(ytUrl))) && (
             <div className="flex items-center gap-3 pt-1">
               <img
-                src={vidCoverUrl || (isYouTubeUrl(ytUrl) ? getYouTubeThumbnail(ytUrl) || '' : '')}
+                src={resolveMediaUrl(vidCoverUrl) || (isYouTubeUrl(ytUrl) ? getYouTubeThumbnail(ytUrl) || '' : '')}
                 alt="Video cover preview"
                 className="w-28 h-16 object-cover rounded-lg border border-[#D8CEBE]"
               />
               {vidCoverUrl && (
                 <button
                   type="button"
-                  onClick={() => onVidCoverUrlChange('')}
+                  onClick={() => {
+                    if (onClearCover) {
+                      onClearCover();
+                    } else {
+                      onVidCoverUrlChange('');
+                    }
+                  }}
                   className="text-xs text-[#8F3426] underline cursor-pointer"
                 >
                   {lang === 'mr' ? 'कव्हर फोटो काढा' : 'Clear Cover'}

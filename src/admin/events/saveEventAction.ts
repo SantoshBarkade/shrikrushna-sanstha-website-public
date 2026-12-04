@@ -27,7 +27,7 @@ interface SaveEventArgs {
   eventDisplayOrder: number;
   addEvent: (item: Omit<EventItem, 'id'>) => Promise<{ success: boolean; error?: string }>;
   updateEvent: (id: string, item: Partial<EventItem>) => Promise<{ success: boolean; error?: string }>;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, variant?: 'success' | 'error') => void;
   resetEventForm: () => void;
 }
 
@@ -97,13 +97,14 @@ export async function executeSaveEvent(args: SaveEventArgs): Promise<boolean> {
     !trimmedCover ||
     trimmedCover.startsWith('https://') ||
     trimmedCover.startsWith('/backend-php-mysql/uploads/') ||
-    trimmedCover.startsWith('uploads/') ||
-    trimmedCover.startsWith('data:image/');
+    trimmedCover.startsWith('/uploads/') ||
+    trimmedCover.startsWith('uploads/');
   if (!isValidCover) {
     showToast(
       lang === 'mr'
         ? 'कव्हर फोटोसाठी सुरक्षित HTTPS किंवा अपलोड केलेली लिंक आवश्यक आहे.'
-        : 'HTTPS URL or uploaded image is required for cover.'
+        : 'HTTPS URL or uploaded image is required for cover.',
+      'error'
     );
     return false;
   }

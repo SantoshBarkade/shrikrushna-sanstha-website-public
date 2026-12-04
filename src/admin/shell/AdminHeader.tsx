@@ -37,10 +37,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <SansthaLogo variant="symbol" />
           <div className="min-w-0">
-            <h1 className="font-serif font-bold text-base sm:text-lg text-white truncate leading-tight">
+            <h1 className="font-serif font-bold text-base sm:text-lg text-white leading-[1.45] pt-[2px] break-words">
               {lang === 'mr' ? 'प्रशासकीय नियंत्रण कक्ष (CMS)' : 'Website Admin CMS'}
             </h1>
-            <p className="text-[11px] text-[#D8E6DE] hidden md:block">
+            <p className="text-[11px] leading-[1.4] text-[#D8E6DE] hidden md:block">
               {lang === 'mr'
                 ? 'सर्व माहिती जोडा, संपादित करा (Update) किंवा हटवा (Delete)'
                 : 'Manage and update website content'}

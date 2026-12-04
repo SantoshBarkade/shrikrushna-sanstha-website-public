@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSanstha } from '../context/SansthaContext';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Building2,
   Users,
@@ -444,7 +445,7 @@ export const SchemesView: React.FC = () => {
                   {scheme.coverImageUrl && (
                     <div className="w-full h-44 overflow-hidden bg-slate-100 border-b border-slate-100">
                       <img
-                        src={scheme.coverImageUrl}
+                        src={resolveMediaUrl(scheme.coverImageUrl)}
                         alt={title}
                         width={640}
                         height={360}
@@ -649,7 +650,7 @@ export const SchemesView: React.FC = () => {
               {sec.imageUrl && (
                 <div className="pt-2">
                   <img
-                    src={sec.imageUrl}
+                    src={resolveMediaUrl(sec.imageUrl)}
                     alt={lang === 'mr' ? sec.imageAltMr || sec.titleMr : sec.imageAltEn || sec.titleEn}
                     width={768}
                     height={384}
@@ -754,7 +755,7 @@ export const SchemesView: React.FC = () => {
               {activeModalScheme.coverImageUrl && (
                 <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 max-h-56">
                   <img
-                    src={activeModalScheme.coverImageUrl}
+                    src={resolveMediaUrl(activeModalScheme.coverImageUrl)}
                     alt={
                       lang === 'mr'
                         ? activeModalScheme.title

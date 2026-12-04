@@ -100,14 +100,18 @@ class PublicContent {
             ORDER BY display_order ASC, created_at DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        // 5. Gallery Photos
+        // 5. Gallery Photos (exclude photos belonging to unpublished albums when !$isAdmin)
+        $photoWhere = $isAdmin
+            ? "1=1"
+            : "gp.published = 1 AND (gp.album_id IS NULL OR ga.published = 1)";
         $photos = $db->query("
-            SELECT id, album_id, activity_id, title_mr, title_en, caption_mr, caption_en,
-                   alt_text_mr, alt_text_en, category, image_url, year, featured_on_home,
-                   display_order, published
-            FROM gallery_photos 
-            WHERE {$publishedClause} 
-            ORDER BY display_order ASC, created_at DESC
+            SELECT gp.id, gp.album_id, gp.activity_id, gp.title_mr, gp.title_en, gp.caption_mr, gp.caption_en,
+                   gp.alt_text_mr, gp.alt_text_en, gp.category, gp.image_url, gp.year, gp.featured_on_home,
+                   gp.display_order, gp.published
+            FROM gallery_photos gp
+            LEFT JOIN gallery_albums ga ON ga.id = gp.album_id
+            WHERE {$photoWhere}
+            ORDER BY gp.display_order ASC, gp.created_at DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         // 6. Videos
@@ -131,7 +135,7 @@ class PublicContent {
             ORDER BY display_order ASC, created_at DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        // 8. Announcements
+        // 8. Announcements with child slide photos
         $announcements = $db->query("
             SELECT id, title_mr, title_en, event_date_mr, event_date_en,
                    is_upcoming, category, summary_mr, summary_en,
@@ -141,6 +145,25 @@ class PublicContent {
             WHERE {$publishedClause} 
             ORDER BY display_order ASC, created_at DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
+        if (!empty($announcements)) {
+            $annIds = array_column($announcements, 'id');
+            $placeholders = implode(',', array_fill(0, count($annIds), '?'));
+            $photoStmt = $db->prepare("
+                SELECT id, announcement_id, image_url, caption_mr, caption_en, display_order
+                FROM announcement_photos
+                WHERE announcement_id IN ({$placeholders})
+                ORDER BY display_order ASC, id ASC
+            ");
+            $photoStmt->execute($annIds);
+            $photosByAnn = [];
+            while ($photo = $photoStmt->fetch(PDO::FETCH_ASSOC)) {
+                $photosByAnn[$photo['announcement_id']][] = $photo;
+            }
+            foreach ($announcements as &$ann) {
+                $ann['photos'] = $photosByAnn[$ann['id']] ?? [];
+            }
+            unset($ann);
+        }
 
         // 9. Government Schemes
         $schemes = $db->query("
@@ -181,14 +204,18 @@ class PublicContent {
             ORDER BY slug ASC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        // 13. Page Sections
+        // 13. Page Sections (exclude sections belonging to unpublished site_pages when !$isAdmin)
+        $sectionWhere = $isAdmin
+            ? "1=1"
+            : "ps.is_published = 1 AND sp.is_published = 1";
         $pageSections = $db->query("
-            SELECT id, page_slug, section_key, title_mr, title_en, subtitle_mr, subtitle_en,
-                   content_mr, content_en, image_url, image_alt_mr, image_alt_en,
-                   display_order, is_published, updated_at 
-            FROM page_sections 
-            WHERE {$pagePublishedClause}
-            ORDER BY page_slug ASC, display_order ASC, id ASC
+            SELECT ps.id, ps.page_slug, ps.section_key, ps.title_mr, ps.title_en, ps.subtitle_mr, ps.subtitle_en,
+                   ps.content_mr, ps.content_en, ps.image_url, ps.image_alt_mr, ps.image_alt_en,
+                   ps.display_order, ps.is_published, ps.updated_at
+            FROM page_sections ps
+            LEFT JOIN site_pages sp ON sp.slug = ps.page_slug
+            WHERE {$sectionWhere}
+            ORDER BY ps.page_slug ASC, ps.display_order ASC, ps.id ASC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         return [

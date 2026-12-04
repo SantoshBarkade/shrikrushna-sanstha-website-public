@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { MediaFileItem } from '../../types';
 import { formatFileSize } from './mediaUtils';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import {
   FileText,
   Video,
@@ -10,12 +11,16 @@ import {
   Copy,
   Edit3,
   Trash2,
+  Lock,
+  ImageOff,
 } from 'lucide-react';
 
 export interface MediaCardProps {
   file: MediaFileItem;
   lang: 'mr' | 'en';
   isCopied: boolean;
+  isSelected: boolean;
+  onToggleSelect: (file: MediaFileItem) => void;
   onCopyUrl: (file: MediaFileItem) => void;
   onEditAlt: (file: MediaFileItem) => void;
   onDeleteClick: (file: MediaFileItem) => void;
@@ -25,37 +30,66 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   file,
   lang,
   isCopied,
+  isSelected,
+  onToggleSelect,
   onCopyUrl,
   onEditAlt,
   onDeleteClick,
 }) => {
   const isImage = file.mimeType?.startsWith('image/');
   const isVideo = file.mimeType?.startsWith('video/') || file.fileName?.toLowerCase().endsWith('.mp4');
+  const [previewFailed, setPreviewFailed] = useState(false);
   const refCount = file.referenceCount ?? 0;
   const isInUse = refCount > 0;
+  const displayBadgeType = isVideo ? 'VIDEO' : file.fileType === 'document' ? 'PDF' : file.fileType;
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2DACB] overflow-hidden shadow-2xs hover:border-[#244A3A] transition-all flex flex-col justify-between">
+    <div
+      className={`bg-white rounded-2xl border overflow-hidden shadow-2xs transition-all flex flex-col justify-between min-w-0 ${
+        isSelected && !isInUse
+          ? 'border-[#244A3A] ring-2 ring-[#244A3A]/30'
+          : 'border-[#E2DACB] hover:border-[#244A3A]'
+      }`}
+    >
       <div>
         {/* Media Thumbnail */}
         <div className="relative aspect-16/10 bg-[#FAF8F3] border-b border-[#EFE9DC] overflow-hidden flex items-center justify-center">
-          {isImage ? (
+          {isImage && !previewFailed ? (
             <img
-              src={file.filePath}
+              src={resolveMediaUrl(file.filePath)}
               alt={file.altTextMr || file.altTextEn || file.fileName}
               className="w-full h-full object-cover"
               loading="lazy"
+              onError={() => setPreviewFailed(true)}
             />
-          ) : isVideo ? (
-            <div className="flex flex-col items-center justify-center text-[#244A3A] space-y-1.5 p-4">
-              <Video className="w-10 h-10 text-[#244A3A]" />
-              <span className="text-[11px] font-mono text-center truncate max-w-[200px]" title={file.fileName}>
+          ) : isImage && previewFailed ? (
+            <div className="flex flex-col items-center justify-center text-[#55635B] space-y-1.5 p-4 text-center">
+              <ImageOff className="w-9 h-9 text-[#9E9585]" />
+              <span className="text-[11px] font-mono break-all line-clamp-2 max-w-[200px]">
                 {file.fileName}
               </span>
-              <span className="text-[10px] text-[#55635B] font-mono">
-                {formatFileSize(file.fileSizeBytes)}
-              </span>
             </div>
+          ) : isVideo ? (
+            previewFailed ? (
+              <div className="flex flex-col items-center justify-center text-[#244A3A] space-y-1.5 p-4 bg-[#071D43]/5 w-full h-full">
+                <Video className="w-10 h-10 text-[#244A3A]" />
+                <span className="text-[11px] font-mono text-center truncate max-w-[200px]" title={file.fileName}>
+                  {file.fileName}
+                </span>
+                <span className="text-[10px] text-[#55635B] font-mono">
+                  {formatFileSize(file.fileSizeBytes)}
+                </span>
+              </div>
+            ) : (
+              <video
+                src={`${resolveMediaUrl(file.filePath)}#t=0.1`}
+                preload="metadata"
+                muted
+                playsInline
+                onError={() => setPreviewFailed(true)}
+                className="w-full h-full object-cover bg-slate-950"
+              />
+            )
           ) : (
             <div className="flex flex-col items-center justify-center text-[#55635B] space-y-2 p-4">
               <FileText className="w-12 h-12 text-[#9A6B26]" />
@@ -80,10 +114,48 @@ export const MediaCard: React.FC<MediaCardProps> = ({
             )}
           </div>
 
-          {/* Type Badge (Top Left) */}
-          <div className="absolute top-2.5 left-2.5">
+          {/* Selection Control + Type Badge (Top Left) */}
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+            {isInUse ? (
+              <span
+                title={
+                  lang === 'mr'
+                    ? 'वापरात असलेली फाइल डिलीटपासून संरक्षित आहे'
+                    : 'Protected: in-use file cannot be selected for bulk delete'
+                }
+                className="w-6 h-6 rounded-md bg-emerald-900/75 text-emerald-100 flex items-center justify-center backdrop-blur-xs shadow-xs"
+              >
+                <Lock className="w-3 h-3" />
+              </span>
+            ) : (
+              <label
+                className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors shadow-xs backdrop-blur-xs border ${
+                  isSelected
+                    ? 'bg-[#244A3A] border-[#244A3A] text-white'
+                    : 'bg-white/95 border-[#D8CEBE] hover:border-[#244A3A] text-transparent'
+                }`}
+                title={
+                  lang === 'mr'
+                    ? 'अप्रयुक्त फाइल हटवण्यासाठी निवडा'
+                    : 'Select unused file for cleanup'
+                }
+              >
+                <input
+                  type="checkbox"
+                  aria-label={
+                    lang === 'mr'
+                      ? `${file.fileName} निवडा`
+                      : `Select ${file.fileName}`
+                  }
+                  checked={isSelected}
+                  onChange={() => onToggleSelect(file)}
+                  className="sr-only"
+                />
+                {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+              </label>
+            )}
             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-black/60 text-white backdrop-blur-xs">
-              {file.fileType}
+              {displayBadgeType}
             </span>
           </div>
         </div>

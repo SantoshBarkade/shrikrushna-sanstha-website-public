@@ -2,6 +2,8 @@ import React from 'react';
 import { OfficialItem } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
 import { AdminRowActions } from '../shared/AdminRowActions';
+import { getOfficialInitials } from '../../utils/officialUtils';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 
 interface OfficialsListProps {
   lang: 'mr' | 'en';
@@ -48,11 +50,20 @@ export const OfficialsList: React.FC<OfficialsListProps> = ({
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={off.imageUrl}
-                  alt={off.name}
-                  className="w-14 h-14 rounded-xl object-cover border border-[#D8CEBE] shrink-0"
-                />
+                {off.imageUrl ? (
+                  <img
+                    src={resolveMediaUrl(off.imageUrl)}
+                    alt={off.name}
+                    className="w-14 h-14 rounded-xl object-cover border border-[#D8CEBE] shrink-0"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-xl bg-[#244A3A] text-white border border-[#D8CEBE] flex items-center justify-center shrink-0 font-serif font-bold text-sm">
+                    {getOfficialInitials(off.name, off.nameEn)}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h4 className="font-serif font-bold text-sm text-[#244A3A] truncate">

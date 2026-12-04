@@ -63,6 +63,25 @@ return function (PDO $db, string $method, bool $isAdmin, array $payload, array $
                 'map_embed_url', 'legal_80g_no', 'legal_12a_no', 'darpan_id'
             ];
 
+            if (array_key_exists('phone', $payload)) {
+                $phoneVal = trim((string)($payload['phone'] ?? ''));
+                if (!Validate::phone($phoneVal)) {
+                    Response::error('कृपया वैध संपर्क क्रमांक प्रविष्ट करा (७ ते १५ अंक). (Please enter a valid phone number with 7 to 15 digits.)', 400);
+                }
+            }
+            if (array_key_exists('email', $payload)) {
+                $emailVal = trim((string)($payload['email'] ?? ''));
+                if (!Validate::email($emailVal)) {
+                    Response::error('कृपया वैध ईमेल पत्ता प्रविष्ट करा. (Please enter a valid email address.)', 400);
+                }
+            }
+            if (array_key_exists('address_mr', $payload)) {
+                $addrMr = trim((string)($payload['address_mr'] ?? ''));
+                if ($addrMr === '' || mb_strlen($addrMr, 'UTF-8') > 500) {
+                    Response::error('पत्ता (मराठी) आवश्यक आहे आणि ५०० अक्षरांपेक्षा लहान असावा. (Marathi address is required <= 500 chars.)', 400);
+                }
+            }
+
             // Validation for map_embed_url
             if (array_key_exists('map_embed_url', $payload)) {
                 $rawMap = trim((string)$payload['map_embed_url']);

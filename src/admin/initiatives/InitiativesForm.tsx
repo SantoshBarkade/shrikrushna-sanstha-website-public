@@ -5,6 +5,8 @@ import { CATEGORIES } from '../shared/categories';
 import { InitiativesImageFields } from './InitiativesImageFields';
 import { AdminFormActions } from '../shared/AdminFormActions';
 import { BilingualTextField } from '../shared/BilingualTextField';
+import { InlineFieldError } from '../shared/InlineFieldError';
+import { FieldErrorMap } from '../../utils/adminValidation';
 
 interface InitiativesFormProps {
   lang: 'mr' | 'en';
@@ -13,6 +15,7 @@ interface InitiativesFormProps {
   onCancelEdit: () => void;
   onSubmit: (e: React.FormEvent) => void;
   isSaving: boolean;
+  fieldErrors?: FieldErrorMap<'title' | 'summary' | 'coverUrl' | 'extraUrls' | 'displayOrder'>;
   initTitle: string;
   setInitTitle: (v: string) => void;
   initTitleEn: string;
@@ -35,6 +38,7 @@ interface InitiativesFormProps {
   setInitDescEn: (v: string) => void;
   initImageUrl: string;
   setInitImageUrl: (v: string) => void;
+  onClearCover?: () => void;
   initExtraImages: string[];
   setInitExtraImages: React.Dispatch<React.SetStateAction<string[]>>;
   initExtraUrlInput: string;
@@ -49,6 +53,7 @@ interface InitiativesFormProps {
   setInitFeatured: (v: boolean) => void;
   initRelatedReportId: string;
   setInitRelatedReportId: (v: string) => void;
+  showToast?: (msg: string, variant?: 'success' | 'error') => void;
 }
 
 export const InitiativesForm: React.FC<InitiativesFormProps> = ({
@@ -58,6 +63,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
   onCancelEdit,
   onSubmit,
   isSaving,
+  fieldErrors,
   initTitle,
   setInitTitle,
   initTitleEn,
@@ -80,6 +86,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
   setInitDescEn,
   initImageUrl,
   setInitImageUrl,
+  onClearCover,
   initExtraImages,
   setInitExtraImages,
   initExtraUrlInput,
@@ -94,6 +101,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
   setInitFeatured,
   initRelatedReportId,
   setInitRelatedReportId,
+  showToast,
 }) => {
   return (
     <div className="bg-white p-6 rounded-2xl border border-[#E2DACB] space-y-5">
@@ -118,7 +126,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form noValidate onSubmit={onSubmit} className="space-y-4">
         {/* Bilingual Title Fields */}
         <BilingualTextField
           labelMr={lang === 'mr' ? 'उपक्रमाचे नाव (मराठी) *' : 'Initiative Title (Marathi) *'}
@@ -129,6 +137,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
           onChangeEn={setInitTitleEn}
           placeholderMr="उदा. मोफत आरोग्य व नेत्रतपासणी शिबीर"
           placeholderEn="e.g. Free Health & Eye Checkup Camp"
+          errorMr={fieldErrors?.title}
           requiredMr
         />
 
@@ -183,10 +192,14 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
           lang={lang}
           initImageUrl={initImageUrl}
           setInitImageUrl={setInitImageUrl}
+          onClearCover={onClearCover}
+          coverFieldError={fieldErrors?.coverUrl}
+          extraFieldError={fieldErrors?.extraUrls}
           initExtraImages={initExtraImages}
           setInitExtraImages={setInitExtraImages}
           initExtraUrlInput={initExtraUrlInput}
           setInitExtraUrlInput={setInitExtraUrlInput}
+          showToast={showToast}
         />
 
         {/* Bilingual Summary Fields */}
@@ -199,6 +212,7 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
           onChangeEn={setInitSummaryEn}
           placeholderMr="उपक्रमाची मुख्य माहिती..."
           placeholderEn="Brief summary in English..."
+          errorMr={fieldErrors?.summary}
           requiredMr
           multiline
           rows={2}
@@ -266,9 +280,13 @@ export const InitiativesForm: React.FC<InitiativesFormProps> = ({
               type="number"
               min="0"
               value={initDisplayOrder}
+              aria-invalid={Boolean(fieldErrors?.displayOrder)}
               onChange={(e) => setInitDisplayOrder(parseInt(e.target.value, 10) || 0)}
-              className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border border-[#D8CEBE] rounded-xl focus:outline-none focus:border-[#244A3A]"
+              className={`w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FAF8F3] border rounded-xl focus:outline-none ${
+                fieldErrors?.displayOrder ? 'border-[#C84B31] focus:border-[#8F3426]' : 'border-[#D8CEBE] focus:border-[#244A3A]'
+              }`}
             />
+            <InlineFieldError message={fieldErrors?.displayOrder} />
           </div>
         </div>
 

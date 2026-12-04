@@ -462,3 +462,40 @@ test('Phase B (Static): Crud::create() enforces column-name regex guard and uplo
   assert.doesNotMatch(uploadContent, /'detail'\s*=>\s*\$err\['message'\]/);
 });
 
+// ============================================================================
+// PHASE 2 REMEDIATION: auth.php length/fail-closed, Validate //host, Crud TX, PublicContent & Apache pass-through
+// ============================================================================
+
+test('Phase 2 (Static): auth.php rejects >64-char usernames, fails closed on rate-limit PDOException, and emits Cache-Control: no-store', () => {
+  const authContent = fs.readFileSync(AUTH_PHP_PATH, 'utf8');
+  assert.match(authContent, /mb_strlen\(\$username,\s*'UTF-8'\)\s*>\s*64/);
+  assert.match(authContent, /http_response_code\(503\)/);
+  assert.match(authContent, /Cache-Control:\s*no-store/);
+  assert.match(authContent, /mb_substr\(\$username,\s*0,\s*64,\s*'UTF-8'\)/);
+});
+
+test('Phase 2 (Static): PublicContent, page_sections, and gallery enforce published parent filtering on public reads', () => {
+  const pubContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/src/PublicContent.php'), 'utf8');
+  const pageSecContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/resources/page_sections.php'), 'utf8');
+  const galleryContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/resources/gallery.php'), 'utf8');
+
+  assert.match(pubContent, /ga\.published\s*=\s*1/);
+  assert.match(pubContent, /sp\.is_published\s*=\s*1/);
+  assert.match(pageSecContent, /sp\.is_published\s*=\s*1/);
+  assert.match(galleryContent, /public_where.*ga\.published\s*=\s*1/);
+});
+
+test('Phase 2 (Static): Crud wraps write lifecycle in transactions and Validate rejects protocol-relative URLs', () => {
+  const crudContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/src/Crud.php'), 'utf8');
+  const validateContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/src/Validate.php'), 'utf8');
+  const apiHtaccess = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/api/.htaccess'), 'utf8');
+  const dbContent = fs.readFileSync(path.join(projectRoot, 'backend-php-mysql/config/database.php'), 'utf8');
+
+  assert.match(crudContent, /beginTransaction\(\)/);
+  assert.match(crudContent, /rollBack\(\)/);
+  assert.match(crudContent, /commit\(\)/);
+  assert.match(validateContent, /str_starts_with\(\$trimmed,\s*'\/\/'\)/);
+  assert.match(apiHtaccess, /HTTP_AUTHORIZATION/);
+  assert.match(dbContent, /Vary:\s*Origin/);
+});
+

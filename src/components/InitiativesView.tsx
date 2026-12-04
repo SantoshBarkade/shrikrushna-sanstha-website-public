@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { getCategoryLabel } from '../utils/i18n';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import {
   Calendar,
   MapPin,
@@ -579,7 +580,7 @@ export const InitiativesView: React.FC = () => {
                     {sec.imageUrl && (
                       <div className="rounded-xl overflow-hidden aspect-[16/9] mb-3 border border-slate-100">
                         <img
-                          src={sec.imageUrl}
+                          src={resolveMediaUrl(sec.imageUrl)}
                           alt={altText}
                           width={640}
                           height={360}

@@ -41,7 +41,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="bg-[#061A3C] text-white p-5 sm:p-6 flex items-start justify-between gap-4 border-b border-amber-500/20">
+        <div className="bg-[#061A3C] text-white p-4 sm:p-6 flex items-start justify-between gap-4 border-b border-amber-500/20 shrink-0">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider bg-amber-400 text-slate-900 px-2.5 py-0.5 rounded-md">
@@ -86,7 +86,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="overflow-y-auto p-5 sm:p-6 space-y-6">
+        <div className="overflow-y-auto flex-1 p-4 sm:p-6 space-y-6">
           {/* Media Preview (Cover or Slider) */}
           {(() => {
             const photos =
