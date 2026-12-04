@@ -196,7 +196,7 @@ export const InitiativesView: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={() => setCurrentRoute('work')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#0868C9] bg-blue-50/80 hover:bg-blue-100/90 border border-blue-200/80 transition-all cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-xs font-semibold text-[#0868C9] bg-blue-50/80 hover:bg-blue-100/90 border border-blue-200/80 transition-all cursor-pointer shadow-2xs"
               title={lang === 'mr' ? 'कालक्रमानुसार प्रत्यक्ष कार्य पाहा' : 'View chronological timeline'}
             >
               <Clock className="w-3.5 h-3.5 text-[#0868C9]" />

@@ -247,7 +247,7 @@ export const ContactView: React.FC = () => {
                         href="https://www.google.com/maps/search/?api=1&query=Nadarpur+Kannad+Chhatrapati+Sambhajinagar"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0868C9] hover:underline mt-1.5"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0868C9] hover:underline mt-1 py-1.5 min-h-[36px]"
                       >
                         <span>{lang === 'mr' ? 'गुगल मॅपवर पाहा' : 'View on Google Maps'}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -293,7 +293,7 @@ export const ContactView: React.FC = () => {
                             <React.Fragment key={idx}>
                               <a
                                 href={`tel:${cleanTel}`}
-                                className="font-mono text-slate-800 hover:text-[#0868C9] font-semibold tracking-wide transition-colors inline-block"
+                                className="font-mono text-slate-800 hover:text-[#0868C9] font-semibold tracking-wide transition-colors inline-flex items-center py-1.5 min-h-[36px]"
                               >
                                 {num}
                               </a>

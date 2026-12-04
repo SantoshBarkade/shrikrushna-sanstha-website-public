@@ -222,8 +222,8 @@ export const VolunteerView: React.FC = () => {
         }
       >
         {/* Key Value Cards */}
-        <div className="grid grid-cols-1 min-[520px]:grid-cols-3 gap-2.5 sm:gap-3.5 pt-2 max-w-3xl">
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+        <div className="grid grid-cols-1 min-[520px]:grid-cols-3 gap-2 sm:gap-3.5 pt-1 max-w-3xl">
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
               <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
                 <HeartHandshake className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
@@ -237,7 +237,7 @@ export const VolunteerView: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
               <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
                 <Award className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
@@ -251,7 +251,7 @@ export const VolunteerView: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
               <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-blue-400/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shrink-0">
                 <Users className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>

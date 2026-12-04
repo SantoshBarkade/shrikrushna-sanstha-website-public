@@ -100,8 +100,8 @@ export const PrivacyPolicyView: React.FC = () => {
             : 'Shrikrushna Sanstha is dedicated to rural progress, quality education, and community welfare. We uphold strict transparency, digital privacy, and unconditional dignity for every citizen served.'
         }
         extra={
-          <div className="pt-1 flex flex-wrap items-center gap-4 text-xs text-slate-300 font-medium">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/10 border border-white/15">
+          <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-slate-300 font-medium">
+            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md bg-white/10 border border-white/15">
               <Clock className="w-3.5 h-3.5 text-amber-400" />
               <span>
                 {lang === 'mr'
@@ -122,44 +122,44 @@ export const PrivacyPolicyView: React.FC = () => {
       >
 
           {/* 3 Core Ethical Pillars Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 max-w-4xl">
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
-                <Lock className="w-5 h-5" />
+          <div className="grid grid-cols-1 min-[520px]:grid-cols-3 gap-2 sm:gap-3.5 pt-1 max-w-4xl">
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                <Lock className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'व्यावसायिक विक्रीस बंदी' : 'Zero Commercialization'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-xs sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? '१००% अव्यावसायिक संस्था' : 'Zero Data Selling'}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
-                <Eye className="w-5 h-5" />
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-emerald-400/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+                <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'लाभार्थी सन्मान' : 'Beneficiary Dignity'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-xs sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? 'छायाचित्र हटविण्याचा अधिकार' : 'Right to Photo Removal'}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-4 flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-lg bg-blue-400/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shrink-0">
-                <ShieldCheck className="w-5 h-5" />
+            <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-blue-400/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shrink-0">
+                <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xs text-slate-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-slate-300 leading-tight">
                   {lang === 'mr' ? 'डेटा सुरक्षा व स्पॅम प्रतिबंध' : 'Technical Safeguards'}
                 </p>
-                <p className="text-sm sm:text-base font-bold font-serif text-white">
+                <p className="text-xs sm:text-base font-bold font-serif text-white leading-snug">
                   {lang === 'mr' ? 'सुरक्षित व इनक्रिप्टेड' : 'Rate-limited & Protected'}
                 </p>
               </div>

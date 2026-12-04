@@ -144,7 +144,7 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
                 श्रीकृष्ण सांस्कृतिक व ग्रामीण विकास संस्था
               </span>
               <span
-                className={`hidden sm:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12.5px] mt-0.5 break-words`}
+                className={`hidden min-[560px]:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12.5px] mt-0.5 break-words`}
               >
                 नादरपूर, ता. कन्नड, जि. छत्रपती संभाजीनगर, महाराष्ट्र
               </span>
@@ -182,17 +182,17 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
         ) : isHeaderLockup ? (
           <>
             <span
-              className={`font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} text-[13px] min-[360px]:text-[13.5px] sm:hidden break-words`}
+              className={`font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} text-[13px] min-[360px]:text-[13.5px] min-[560px]:hidden break-words`}
             >
               Shrikrushna Sanstha
             </span>
             <span
-              className={`hidden sm:inline font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} sm:text-[14.5px] md:text-[15.5px] lg:text-[17.5px] xl:text-[19px] break-words`}
+              className={`hidden min-[560px]:inline font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} min-[560px]:text-[14px] sm:text-[14.5px] md:text-[15.5px] lg:text-[17.5px] xl:text-[19px] break-words`}
             >
               Shrikrushna Sanskrutik &amp; Gramin Vikas Sanstha
             </span>
             <span
-              className={`hidden sm:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12px] mt-0.5 break-words`}
+              className={`hidden min-[560px]:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12px] mt-0.5 break-words`}
             >
               Nadarpur, Tahsil Kannad, Dist. Chhatrapati Sambhajinagar, Maharashtra
             </span>

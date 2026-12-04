@@ -69,11 +69,11 @@ export const ReportCard: React.FC<ReportCardProps> = ({
         </div>
 
         {/* Quick Details Trigger Link */}
-        <div className="pt-2">
+        <div className="pt-1">
           <button
             type="button"
             onClick={() => onViewDetails(report)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 py-2 min-h-[36px] text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>{lang === 'mr' ? 'तपशील पाहा' : 'View Summary'}</span>

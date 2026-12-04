@@ -65,7 +65,7 @@ export const ImageSlider: React.FC<ImageSliderProps> = ({
               type="button"
               onClick={prevSlide}
               aria-label="Previous Slide"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/60 hover:bg-[#061A3C] focus:ring-2 focus:ring-white text-white flex items-center justify-center shadow-md transition-all cursor-pointer z-10"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-[#061A3C] focus:ring-2 focus:ring-white text-white flex items-center justify-center shadow-md transition-all cursor-pointer z-10"
             >
               <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -74,13 +74,13 @@ export const ImageSlider: React.FC<ImageSliderProps> = ({
               type="button"
               onClick={nextSlide}
               aria-label="Next Slide"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/60 hover:bg-[#061A3C] focus:ring-2 focus:ring-white text-white flex items-center justify-center shadow-md transition-all cursor-pointer z-10"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-[#061A3C] focus:ring-2 focus:ring-white text-white flex items-center justify-center shadow-md transition-all cursor-pointer z-10"
             >
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
 
             {/* Bottom Dot Indicators */}
-            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xs z-10">
+            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-xs z-10">
               {validImages.map((_, idx) => (
                 <button
                   key={idx}
@@ -90,10 +90,14 @@ export const ImageSlider: React.FC<ImageSliderProps> = ({
                     setCurrentIndex(idx);
                   }}
                   aria-label={`Slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    idx === safeIndex ? 'w-4 bg-amber-400' : 'w-1.5 bg-white/75 hover:bg-white'
-                  }`}
-                />
+                  className="min-w-[24px] min-h-[28px] inline-flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`block h-1.5 rounded-full transition-all ${
+                      idx === safeIndex ? 'w-4 bg-amber-400' : 'w-1.5 bg-white/75 hover:bg-white'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </>

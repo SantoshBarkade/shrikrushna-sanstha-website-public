@@ -31,7 +31,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
   if (variant === 'geometry') {
     return (
       <section
-        className={`relative overflow-hidden bg-gradient-to-b from-[#061A3C] via-[#0A2540] to-[#0D2E4D] text-white py-12 sm:py-16 lg:py-20 border-b border-slate-800 shadow-inner ${className}`.trim()}
+        className={`relative overflow-hidden bg-gradient-to-b from-[#061A3C] via-[#0A2540] to-[#0D2E4D] text-white py-9 sm:py-16 lg:py-20 border-b border-slate-800 shadow-inner ${className}`.trim()}
       >
         {/* Subtle Decorative Geometry */}
         <div className="absolute inset-0 opacity-15 pointer-events-none">
@@ -62,7 +62,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
 
   return (
     <section
-      className={`relative bg-gradient-to-b from-[#061A3C] via-[#0A2540] to-[#0D3156] text-white pt-10 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-amber-500/20 shadow-lg overflow-hidden ${className}`.trim()}
+      className={`relative bg-gradient-to-b from-[#061A3C] via-[#0A2540] to-[#0D3156] text-white pt-8 pb-12 sm:pt-10 sm:pb-16 lg:pb-20 px-4 sm:px-6 lg:px-8 border-b border-amber-500/20 shadow-lg overflow-hidden ${className}`.trim()}
     >
       {/* Subtle Architectural Grid Pattern Overlay */}
       <div
@@ -80,7 +80,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
         aria-hidden="true"
       />
 
-      <div className="max-w-7xl mx-auto relative z-10 space-y-8">
+      <div className="max-w-7xl mx-auto relative z-10 space-y-5 sm:space-y-8">
         {breadcrumb && (
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-slate-300">
             <button

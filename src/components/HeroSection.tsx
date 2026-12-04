@@ -63,7 +63,7 @@ export const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative overflow-hidden min-h-[520px] sm:min-h-[600px] lg:min-h-[clamp(600px,calc(100svh-104px),820px)] flex flex-col justify-end"
+      className="relative overflow-hidden min-h-[480px] sm:min-h-[560px] lg:min-h-[clamp(580px,calc(100svh-116px),800px)] flex flex-col justify-end"
       aria-label="मुख्य परिचय"
     >
       {/* Cinematic rural Maharashtra village background image */}
@@ -72,18 +72,18 @@ export const HeroSection: React.FC = () => {
         alt="श्रीकृष्ण संस्था - ग्रामीण महाराष्ट्र"
         width={1920}
         height={1080}
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+        className="absolute inset-0 w-full h-full object-cover object-[60%_35%] md:object-center pointer-events-none select-none"
         loading="eager"
         fetchPriority="high"
         decoding="async"
       />
-      {/* High-contrast gradient overlay to keep Marathi typography razor-sharp */}
-      <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent/10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
+      {/* Balanced readability scrim preserving sunrise sky, hills & village temple visibility */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/48 to-black/78 md:bg-gradient-to-r md:from-black/78 md:via-black/42 md:to-transparent pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full pt-8 pb-8 sm:pt-12 sm:pb-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <div className="lg:col-span-8 space-y-5 sm:space-y-6">
+      <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 relative z-10 w-full pt-12 pb-6 sm:pt-12 sm:pb-10 lg:pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-end">
+          <div className="lg:col-span-8 space-y-4 sm:space-y-6">
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -177,8 +177,8 @@ export const HeroSection: React.FC = () => {
         </div>
 
         {/* Four Pillars */}
-        <div className="mt-8 sm:mt-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6 sm:mt-10 lg:mt-12">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {fourPillars.map((pillar, index) => {
               const Icon = pillar.icon;
               return (
@@ -193,19 +193,21 @@ export const HeroSection: React.FC = () => {
                     setCurrentRoute(pillar.route);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="group text-left rounded-xl bg-white/95 backdrop-blur-sm border border-white/90 shadow-[0_12px_28px_rgba(16,43,70,0.10)] p-4 sm:p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#123D35]/30 hover:shadow-[0_18px_38px_rgba(16,43,70,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#123D35]"
+                  className="group text-left rounded-xl bg-white/95 backdrop-blur-sm border border-white/90 shadow-[0_12px_28px_rgba(16,43,70,0.10)] p-3 sm:p-5 cursor-pointer transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#123D35]/30 hover:shadow-[0_18px_38px_rgba(16,43,70,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#123D35] flex flex-col justify-between min-w-0"
                   aria-label={`${lang === 'mr' ? pillar.titleMr : pillar.titleEn}`}
                 >
-                  <div className="flex items-center justify-between gap-3 mb-3">
-                    <div className={`w-12 h-12 rounded-2xl bg-gradient-to-tr ${pillar.wash} text-white flex items-center justify-center shadow-md`}>
-                      <Icon className="w-6 h-6" />
+                  <div className="flex items-center justify-between gap-2 sm:gap-3 mb-2 sm:mb-3">
+                    <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr ${pillar.wash} text-white flex items-center justify-center shadow-md shrink-0`}>
+                      <Icon className="w-4 h-4 sm:w-6 sm:h-6" />
                     </div>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-transform" style={{ color: pillar.accent }} />
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:translate-x-1 transition-transform shrink-0" style={{ color: pillar.accent }} />
                   </div>
-                  <h2 className="font-serif font-bold text-lg text-[#071D43]">{lang === 'mr' ? pillar.titleMr : pillar.titleEn}</h2>
-                  <p className="text-[13px] text-slate-600 leading-relaxed mt-1.5">
-                    {lang === 'mr' ? pillar.descMr : pillar.descEn}
-                  </p>
+                  <div>
+                    <h2 className="font-serif font-bold text-sm sm:text-lg text-[#071D43] leading-snug">{lang === 'mr' ? pillar.titleMr : pillar.titleEn}</h2>
+                    <p className="text-[11px] sm:text-[13px] text-slate-600 leading-snug sm:leading-relaxed mt-1 sm:mt-1.5 line-clamp-2 sm:line-clamp-none">
+                      {lang === 'mr' ? pillar.descMr : pillar.descEn}
+                    </p>
+                  </div>
                 </motion.button>
               );
             })}

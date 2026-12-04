@@ -814,7 +814,7 @@ export const AboutView: React.FC = () => {
                 </p>
                 <button
                   onClick={() => handleNav('officials')}
-                  className="inline-flex items-center gap-1.5 text-[#0868C9] hover:text-[#065096] font-semibold text-xs pt-1 cursor-pointer hover:underline"
+                  className="inline-flex items-center gap-1.5 text-[#0868C9] hover:text-[#065096] font-semibold text-xs py-2 min-h-[36px] cursor-pointer hover:underline"
                 >
                   <span>{lang === 'mr' ? 'सर्व पदाधिकारी व कार्यकारणी पाहा' : 'View Executive Leadership'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1002,10 +1002,10 @@ export const AboutView: React.FC = () => {
                     </ul>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-1 border-t border-slate-100">
                     <button
                       onClick={() => handlePillarInitiative(pillar.initiativeId)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0868C9] hover:text-[#065096] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0868C9] hover:text-[#065096] py-2 min-h-[36px] transition-colors cursor-pointer"
                     >
                       <span>{lang === 'mr' ? 'या क्षेत्रातील कार्य' : 'Learn More'}</span>
                       <ChevronRight className="w-3.5 h-3.5" />

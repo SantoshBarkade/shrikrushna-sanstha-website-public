@@ -20,11 +20,22 @@ export const Header: React.FC = () => {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
+  const [mobileHeaderHeights, setMobileHeaderHeights] = useState({ total: 108, tier1: 58 });
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
   const reducedMotion = usePrefersReducedMotion();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const tier1Ref = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const activeRouteBtnRef = useRef<HTMLButtonElement | null>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastScrollYRef = useRef(0);
+  const directionRef = useRef<'up' | 'down' | null>(null);
+  const reversalYRef = useRef(0);
+  const lockUntilRef = useRef(0);
+  const collapsedRef = useRef(false);
 
   const mobileDrawerRef = useFocusTrap<HTMLDivElement>({
     isOpen: mobileMenuOpen,
@@ -35,42 +46,131 @@ export const Header: React.FC = () => {
     closeOnEscape: true,
   });
 
+  // Measure Tier 1 and total header height so mobile collapse translates via GPU with 0px layout shift
   useEffect(() => {
-    const handleScroll = () => {
-      const y = window.scrollY;
-      const next = y > 16;
-      setIsScrolled((prev) => (prev !== next ? next : prev));
-
-      if (window.innerWidth >= 640) {
+    const measureHeader = () => {
+      const mobile = window.innerWidth < 640;
+      setIsMobileViewport(mobile);
+      if (!mobile) {
+        collapsedRef.current = false;
         setIsMastheadCollapsed(false);
-        lastScrollYRef.current = y;
         return;
       }
-
-      const delta = y - lastScrollYRef.current;
-      if (y <= 36) {
-        setIsMastheadCollapsed(false);
-        lastScrollYRef.current = y;
-      } else if (delta > 8 && y > 72) {
-        setIsMastheadCollapsed(true);
-        lastScrollYRef.current = y;
-      } else if (delta < -8) {
-        setIsMastheadCollapsed(false);
-        lastScrollYRef.current = y;
+      const headerEl = headerRef.current;
+      const tier1El = tier1Ref.current;
+      if (!headerEl || !tier1El) return;
+      const total = Math.round(headerEl.getBoundingClientRect().height);
+      const tier1 = Math.round(tier1El.getBoundingClientRect().height);
+      if (total > 0 && tier1 > 0) {
+        setMobileHeaderHeights((prev) =>
+          prev.total === total && prev.tier1 === tier1 ? prev : { total, tier1 }
+        );
       }
     };
 
-    const handleResize = () => {
+    measureHeader();
+    window.addEventListener('resize', measureHeader, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measureHeader);
+      if (headerRef.current) ro.observe(headerRef.current);
+      if (tier1Ref.current) ro.observe(tier1Ref.current);
+    }
+    const fontSet = typeof document !== 'undefined' ? document.fonts : undefined;
+    fontSet?.ready?.then(measureHeader).catch(() => {});
+
+    return () => {
+      window.removeEventListener('resize', measureHeader);
+      ro?.disconnect();
+    };
+  }, [lang]);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const evaluateScroll = () => {
+      rafId = 0;
+      const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+      const nextScrolled = y > 16;
+      setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
+
       if (window.innerWidth >= 640) {
+        if (collapsedRef.current) {
+          collapsedRef.current = false;
+          setIsMastheadCollapsed(false);
+        }
+        lastScrollYRef.current = y;
+        reversalYRef.current = y;
+        directionRef.current = null;
+        return;
+      }
+
+      const prevY = lastScrollYRef.current;
+      const frameDelta = y - prevY;
+      lastScrollYRef.current = y;
+
+      // Always restore reliably when back at top of page
+      if (y <= 16) {
+        if (collapsedRef.current) {
+          collapsedRef.current = false;
+          setIsMastheadCollapsed(false);
+        }
+        directionRef.current = null;
+        reversalYRef.current = y;
+        return;
+      }
+
+      // Filter sub-3px touch jitter on Android displays
+      if (Math.abs(frameDelta) < 3) return;
+
+      const stepDir = frameDelta > 0 ? 'down' : 'up';
+      if (directionRef.current !== stepDir) {
+        directionRef.current = stepDir;
+        reversalYRef.current = prevY;
+      }
+
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now < lockUntilRef.current) return;
+
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const nearBottomBounce = maxScroll > 200 && y >= maxScroll - 64;
+
+      if (
+        stepDir === 'down' &&
+        !collapsedRef.current &&
+        y >= 110 &&
+        y - reversalYRef.current >= 36
+      ) {
+        collapsedRef.current = true;
+        setIsMastheadCollapsed(true);
+        lockUntilRef.current = now + 280;
+        reversalYRef.current = y;
+      } else if (
+        stepDir === 'up' &&
+        collapsedRef.current &&
+        !nearBottomBounce &&
+        reversalYRef.current - y >= 44
+      ) {
+        collapsedRef.current = false;
         setIsMastheadCollapsed(false);
+        lockUntilRef.current = now + 280;
+        reversalYRef.current = y;
+      }
+    };
+
+    const handleScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(evaluateScroll);
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleResize, { passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleResize);
     };
   }, []);
 
@@ -242,7 +342,7 @@ export const Header: React.FC = () => {
         onClick={() => setLang('mr')}
         aria-pressed={lang === 'mr'}
         className={`${
-          compact ? 'px-2 py-1 min-h-[30px]' : 'px-2.5 lg:px-3 py-1 min-h-[32px]'
+          compact ? 'px-2.5 py-1.5 min-h-[36px] min-w-[36px]' : 'px-2.5 lg:px-3 py-1.5 min-h-[36px]'
         } rounded-[4px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           lang === 'mr'
             ? 'bg-[#075A96] text-white'
@@ -256,7 +356,7 @@ export const Header: React.FC = () => {
         onClick={() => setLang('en')}
         aria-pressed={lang === 'en'}
         className={`${
-          compact ? 'px-2 py-1 min-h-[30px]' : 'px-2.5 lg:px-3 py-1 min-h-[32px]'
+          compact ? 'px-2.5 py-1.5 min-h-[36px] min-w-[36px]' : 'px-2.5 lg:px-3 py-1.5 min-h-[36px]'
         } rounded-[4px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
           lang === 'en'
             ? 'bg-[#075A96] text-white'
@@ -279,25 +379,39 @@ export const Header: React.FC = () => {
 
   return (
     <>
+      {/* Constant-height mobile spacer keeps flow & scrollY invariant when Tier 1 GPU-translates offscreen */}
+      <div
+        aria-hidden="true"
+        className="sm:hidden shrink-0"
+        style={{ height: `${mobileHeaderHeights.total}px` }}
+      />
+
       <header
-        className={`sticky top-0 z-40 transition-shadow duration-200 ${
+        ref={headerRef}
+        style={{
+          transform:
+            isMobileViewport && isMastheadCollapsed
+              ? `translate3d(0, -${mobileHeaderHeights.tier1}px, 0)`
+              : 'translate3d(0, 0, 0)',
+        }}
+        className={`fixed top-0 left-0 right-0 sm:sticky sm:!transform-none z-40 will-change-transform ${
+          reducedMotion ? '' : 'transition-[transform,box-shadow] duration-200 ease-out'
+        } ${
           isScrolled
             ? 'shadow-[0_6px_22px_-8px_rgba(16,43,70,0.14)]'
             : 'shadow-[0_1px_3px_rgba(16,43,70,0.05)]'
         }`}
       >
-        {/* TIER 1: Compact Institutional Masthead (collapses smoothly on downward mobile scroll) */}
+        {/* TIER 1: Compact Institutional Masthead (translates smoothly out of viewport on mobile scroll down) */}
         <div
-          onFocusCapture={() => setIsMastheadCollapsed(false)}
-          className={`grid transition-[grid-template-rows,opacity] ${
-            reducedMotion ? 'duration-0' : 'duration-200 ease-out'
-          } ${
-            isMastheadCollapsed
-              ? 'grid-rows-[0fr] opacity-0 pointer-events-none sm:grid-rows-[1fr] sm:opacity-100 sm:pointer-events-auto'
-              : 'grid-rows-[1fr] opacity-100'
-          }`}
+          ref={tier1Ref}
+          onFocusCapture={() => {
+            collapsedRef.current = false;
+            setIsMastheadCollapsed(false);
+          }}
+          className="bg-white border-b border-[#E6DFCE]"
         >
-          <div className="overflow-hidden bg-white border-b border-[#E6DFCE]">
+          <div className="overflow-hidden">
             <div className="max-w-[1440px] mx-auto px-2.5 min-[360px]:px-3.5 sm:px-6 lg:px-8 py-1.5 sm:py-2.5 lg:py-3 flex items-center justify-between gap-2 sm:gap-4">
               <button
                 type="button"
@@ -427,7 +541,7 @@ export const Header: React.FC = () => {
                           aria-current={active ? 'page' : undefined}
                           className={`relative shrink-0 snap-center inline-flex items-center px-2.5 sm:px-3 lg:px-3.5 py-2 sm:py-2.5 min-h-[40px] leading-[1.4] text-[13px] sm:text-[14px] md:text-[14.5px] lg:text-[15.5px] xl:text-[16.5px] font-sans whitespace-nowrap transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#075A96] ${
                             active
-                              ? 'my-1 md:my-0 px-3 py-1.5 md:py-2.5 min-h-[34px] md:min-h-[40px] rounded-lg md:rounded-none bg-[#123D35] md:bg-[#123D35]/[0.08] text-white md:text-[#123D35] font-bold shadow-2xs md:shadow-none'
+                              ? 'my-1 md:my-0 px-3 py-1.5 md:py-2.5 min-h-[38px] md:min-h-[40px] rounded-lg md:rounded-none bg-[#123D35] md:bg-[#123D35]/[0.08] text-white md:text-[#123D35] font-bold shadow-2xs md:shadow-none'
                               : 'text-[#102B46] hover:text-[#123D35] hover:bg-[#123D35]/[0.04] font-medium'
                           }`}
                         >
@@ -476,7 +590,7 @@ export const Header: React.FC = () => {
                 aria-label={lang === 'mr' ? 'सर्व विभाग अनुक्रमणिका उघडा' : 'Open all pages directory'}
                 className={`${
                   hasHorizontalOverflow ? 'inline-flex' : 'inline-flex md:hidden'
-                } shrink-0 items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-md border border-[#D8D1BF] bg-white hover:bg-[#F3EEE2] text-[#123D35] text-[11.5px] sm:text-xs font-bold shadow-2xs transition-colors cursor-pointer`}
+                } shrink-0 items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-md border border-[#D8D1BF] bg-white hover:bg-[#F3EEE2] text-[#123D35] text-[11.5px] sm:text-xs font-bold shadow-2xs transition-colors cursor-pointer`}
               >
                 <Menu className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />
                 <span>{lang === 'mr' ? 'सर्व' : 'All'}</span>
