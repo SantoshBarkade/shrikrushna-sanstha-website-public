@@ -9,7 +9,7 @@ const logoSource = fs.readFileSync(path.join(root, 'src/components/SansthaLogo.t
 const heroSource = fs.readFileSync(path.join(root, 'src/components/HeroSection.tsx'), 'utf8');
 const i18nSource = fs.readFileSync(path.join(root, 'src/utils/i18n.ts'), 'utf8');
 
-test('Institutional navigation preserves all 12 public routes + admin without dropdown hiding', () => {
+test('Institutional navigation preserves all public routes, semantic dropdown groups, events & admin access', () => {
   const requiredRoutes = [
     "'home'",
     "'about'",
@@ -20,6 +20,7 @@ test('Institutional navigation preserves all 12 public routes + admin without dr
     "'videos'",
     "'reports'",
     "'news'",
+    "'events'",
     "'officials'",
     "'volunteer'",
     "'contact'",
@@ -33,25 +34,29 @@ test('Institutional navigation preserves all 12 public routes + admin without dr
     );
   }
 
-  assert.doesNotMatch(headerSource, /अधिक विभाग/);
-  assert.doesNotMatch(headerSource, /More Departments/);
+  assert.match(headerSource, /aria-haspopup="menu"/);
+  assert.match(headerSource, /role="menu"/);
+  assert.match(headerSource, /data-nav-dropdown-trigger/);
 });
 
-test('Reference palette & visual hierarchy match white upper header, warm ivory nav, pale-green active tint + gold bar, and forest-green controls', () => {
-  assert.match(headerSource, /bg-\[#F8F5EC\]/);
-  assert.match(headerSource, /bg-\[#123D35\]\/\[0\.08\]/);
-  assert.match(headerSource, /bg-\[#123D35\]/);
-  assert.match(headerSource, /bg-\[#075A96\]/);
+test('Header uses neutral off-white surface, soft-blue language selection, red Contact CTA, gold indicator & zero scroll/resize instability', () => {
+  assert.match(headerSource, /bg-\[#FCFCFD\]\/96/);
+  assert.match(headerSource, /bg-\[#E6F1FC\]/);
+  assert.match(headerSource, /text-\[#05509E\]/);
+  assert.match(headerSource, /from-\[#D92F43\] to-\[#C21E32\]/);
   assert.match(headerSource, /bg-\[#C69A43\]/);
+  assert.match(headerSource, /sticky top-0/);
+  assert.doesNotMatch(headerSource, /ResizeObserver/);
+  assert.doesNotMatch(headerSource, /window\.addEventListener\('scroll'/);
+  assert.doesNotMatch(headerSource, /window\.addEventListener\('resize'/);
   assert.match(logoSource, /text-\[#123D35\]/);
   assert.match(logoSource, /bg-\[#C69A43\]/);
 });
 
-test('Admin link renders "अ‍ॅडमिन" / "Admin" via i18n and horizontal strip supports scroll arrows', () => {
-  assert.match(headerSource, /data-nav-scroll-arrow="left"/);
-  assert.match(headerSource, /data-nav-scroll-arrow="right"/);
+test('Admin link renders visible User icon + "Admin" with localized aria label and respects reduced motion', () => {
   assert.match(headerSource, /usePrefersReducedMotion/);
   assert.match(headerSource, /t\.nav\.admin/);
+  assert.match(headerSource, /<span>Admin<\/span>/);
   assert.match(i18nSource, /admin:\s*'अ‍ॅडमिन'/);
   assert.match(i18nSource, /admin:\s*'Admin'/);
 });

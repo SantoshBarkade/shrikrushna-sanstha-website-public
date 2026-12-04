@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { useSanstha } from '../context/SansthaContext';
 import { OfficialItem } from '../types';
 import { useFocusTrap } from '../utils/useFocusTrap';

@@ -30,7 +30,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 9rem;
+    scroll-padding-top: 5.5rem;
     font-family: "Noto Sans Devanagari", "Hind", system-ui, sans-serif;
     text-rendering: optimizeLegibility;
     font-feature-settings: "akhn", "rphf", "half", "pres", "abvs", "blws", "psts", "haln";
@@ -141,7 +141,7 @@
 
 @media (max-width: 640px) {
   html {
-    scroll-padding-top: 7.25rem;
+    scroll-padding-top: 4.5rem;
   }
 
   .page-container {
@@ -161,16 +161,32 @@
   scrollbar-width: none;
 }
 
-/* Smooth edge fade masks for horizontally scrollable navigation rail */
-.nav-mask-right {
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+/* Narrowly scoped Devanagari ascender, velanti & shirorekha protection for Public Pages & Intro (Admin untouched) */
+:where([data-public-surface="true"][lang="mr"], [data-intro-experience="true"][lang="mr"])
+  :where(h1, h2, h3, h4, .font-serif):not(.leading-relaxed):not(.leading-loose) {
+  line-height: 1.46;
+  padding-block-start: 0.06em;
 }
-.nav-mask-left {
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
+
+:where([data-public-surface="true"][lang="mr"], [data-intro-experience="true"][lang="mr"])
+  :where(
+    .leading-none,
+    .leading-tight,
+    .leading-snug,
+    .leading-\[1\.15\],
+    .leading-\[1\.2\],
+    .leading-\[1\.26\],
+    .leading-\[1\.28\],
+    .leading-\[1\.32\],
+    .leading-\[1\.35\],
+    .leading-\[1\.38\]
+  ) {
+  line-height: 1.48;
+  padding-block-start: 0.05em;
 }
-.nav-mask-both {
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+
+:where([data-public-surface="true"][lang="mr"], [data-intro-experience="true"][lang="mr"])
+  :where(.truncate, [class*="line-clamp-"]) {
+  line-height: 1.54;
+  padding-block: 0.1em;
 }

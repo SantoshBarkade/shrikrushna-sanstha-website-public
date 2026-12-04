@@ -24,6 +24,60 @@
     />
     <meta name="twitter:image" content="/sanstha-building-art.jpg" />
     <meta name="theme-color" content="#061A3C" />
+    <!-- First-visit pre-boot check: prevents white/green flash by matching Scene 01 horizon immediately and preloading only for first-visit home visitors -->
+    <script>
+      (function () {
+        try {
+          var rawHash = (window.location.hash || '').trim().toLowerCase();
+          var isHome = rawHash === '' || rawHash === '#' || rawHash === '#/' || rawHash === '#/home';
+          var completed = false;
+          try {
+            completed = window.localStorage && window.localStorage.getItem('shrikrushna_intro_completed_v1') === 'true';
+          } catch (e) {}
+          if (!completed) {
+            try {
+              completed = window.sessionStorage && window.sessionStorage.getItem('shrikrushna_intro_completed_v1') === 'true';
+            } catch (e) {}
+          }
+          if (isHome && !completed) {
+            document.documentElement.setAttribute('data-intro-boot', '1');
+            var isPortraitMobile = !!(window.matchMedia && window.matchMedia('(max-width: 639px) and (orientation: portrait)').matches);
+            var preload = document.createElement('link');
+            preload.rel = 'preload';
+            preload.as = 'image';
+            preload.href = isPortraitMobile ? '/intro-roots-mobile.webp' : '/intro-roots.webp';
+            preload.setAttribute('fetchpriority', 'high');
+            document.head.appendChild(preload);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html[data-intro-boot='1'] {
+        background-color: #14191e;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      @media (max-width: 639px) and (orientation: portrait) {
+        html[data-intro-boot='1'] {
+          background: #14191e url('/intro-roots-mobile.webp') 58% 42% / cover no-repeat !important;
+        }
+      }
+      @media (min-width: 640px), (orientation: landscape) {
+        html[data-intro-boot='1'] {
+          background: #14191e url('/intro-roots.webp') 58% 42% / cover no-repeat !important;
+        }
+      }
+      @media (min-width: 768px) {
+        html[data-intro-boot='1'] {
+          background-position: center center !important;
+        }
+      }
+      html[data-intro-boot='1'] body {
+        background: transparent !important;
+        min-height: 100dvh;
+      }
+    </style>
     <!-- Devanagari Fonts: Noto Serif Devanagari & Noto Sans Devanagari for authentic repha (र्) and Marathi conjuncts + Hind -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

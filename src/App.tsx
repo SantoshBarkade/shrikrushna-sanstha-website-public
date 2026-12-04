@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { SansthaProvider, useSanstha } from './context/SansthaContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -8,6 +8,10 @@ import { LightboxModal } from './components/LightboxModal';
 import { SeoManager } from './components/SeoManager';
 import { ArrowLeft } from 'lucide-react';
 import { ApiErrorNotice } from './shared/ApiErrorNotice';
+import {
+  shouldAutoShowIntro,
+  markIntroCompleted,
+} from './features/intro/introStorage';
 
 // Route-level code splitting for non-home views to maximize initial page performance
 const AboutView = lazy(() => import('./components/AboutView').then((m) => ({ default: m.AboutView })));
@@ -28,6 +32,14 @@ const SitemapView = lazy(() => import('./components/SitemapView').then((m) => ({
 const AdminPortal = lazy(() =>
   import('./admin/AdminShell').then((m) => ({ default: m.AdminShell }))
 );
+const loadIntroExperience = () =>
+  import('./features/intro/IntroExperience').then((m) => ({ default: m.IntroExperience }));
+
+const IntroExperience = lazy(loadIntroExperience);
+
+if (typeof window !== 'undefined' && shouldAutoShowIntro(window.location.hash)) {
+  void loadIntroExperience();
+}
 
 const RouteLoadingFallback: React.FC<{ lang: string }> = ({ lang }) => (
   <div
@@ -44,6 +56,29 @@ const RouteLoadingFallback: React.FC<{ lang: string }> = ({ lang }) => (
 
 const AppContent: React.FC = () => {
   const { currentRoute, setCurrentRoute, lang, isLoading, error } = useSanstha();
+  const [showIntro, setShowIntro] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? shouldAutoShowIntro(window.location.hash) : false
+  );
+
+  // Dismiss intro cleanly if user navigates directly to a non-home public route
+  useEffect(() => {
+    if (showIntro && currentRoute !== 'home') {
+      setShowIntro(false);
+    }
+  }, [currentRoute, showIntro]);
+
+  // Clear initial boot backdrop when intro finishes, is skipped, enters non-home/admin, or Scene 01 is decoded & ready
+  const clearBootBackdrop = useCallback(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.removeAttribute('data-intro-boot');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!showIntro || currentRoute === 'admin') {
+      clearBootBackdrop();
+    }
+  }, [showIntro, currentRoute]);
 
   if (currentRoute === 'admin') {
     return (
@@ -65,6 +100,54 @@ const AppContent: React.FC = () => {
         >
           <AdminPortal />
         </React.Suspense>
+      </>
+    );
+  }
+
+  const handleCloseIntro = useCallback(() => {
+    markIntroCompleted();
+    setShowIntro(false);
+    if (currentRoute !== 'home') {
+      setCurrentRoute('home');
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.requestAnimationFrame(() => {
+        document.getElementById('main-content')?.focus({ preventScroll: true });
+      });
+    }
+  }, [currentRoute, setCurrentRoute]);
+
+  const handleReplayIntro = useCallback(() => {
+    if (currentRoute !== 'home') {
+      setCurrentRoute('home');
+    }
+    setShowIntro(true);
+  }, [currentRoute, setCurrentRoute]);
+
+  if (showIntro) {
+    const hasBootBackdrop =
+      typeof document !== 'undefined' && document.documentElement.hasAttribute('data-intro-boot');
+    return (
+      <>
+        <SeoManager />
+        <Suspense
+          fallback={
+            <div
+              className={`fixed inset-0 z-50 pointer-events-none ${
+                hasBootBackdrop ? 'bg-transparent' : 'bg-[#14191e]'
+              }`}
+              aria-hidden="true"
+            />
+          }
+        >
+          <IntroExperience
+            initialLang={lang}
+            onFirstSceneReady={clearBootBackdrop}
+            onComplete={handleCloseIntro}
+            onSkip={handleCloseIntro}
+          />
+        </Suspense>
       </>
     );
   }
@@ -134,7 +217,11 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#1E293B] font-sans antialiased overflow-x-clip">
+    <div
+      data-public-surface="true"
+      lang={lang}
+      className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#1E293B] font-sans antialiased overflow-x-clip"
+    >
       <SeoManager />
 
       {/* Accessible Skip to Main Content Link (WCAG 2.2 SC 2.4.1 Bypass Blocks) */}
@@ -163,7 +250,7 @@ const AppContent: React.FC = () => {
         </Suspense>
       </main>
 
-      <Footer />
+      <Footer onReplayIntro={handleReplayIntro} />
       <LightboxModal />
     </div>
   );

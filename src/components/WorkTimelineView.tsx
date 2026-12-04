@@ -83,9 +83,9 @@ export const WorkTimelineView: React.FC = () => {
         {activities.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center max-w-lg mx-auto shadow-xs">
             <Layers className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h3 className="font-serif font-bold text-base sm:text-lg text-[#061A3C]">
+            <h2 className="font-serif font-bold text-base sm:text-lg text-[#061A3C]">
               {lang === 'mr' ? 'कोणताही उपक्रम उपलब्ध नाही' : 'No Activities Documented Yet'}
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
               {lang === 'mr'
                 ? 'सध्या कोणतेही उपक्रम नोंदणीकृत नाहीत. कृपया नंतर पुन्हा तपासा.'
@@ -186,9 +186,9 @@ export const WorkTimelineView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
         <div className="bg-gradient-to-r from-[#061A3C] via-[#0A2540] to-[#061A3C] rounded-2xl p-6 sm:p-8 text-white shadow-xl border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="space-y-1.5 text-center sm:text-left">
-            <h3 className="text-lg sm:text-xl font-serif font-bold text-white">
+            <h2 className="text-lg sm:text-xl font-serif font-bold text-white">
               {lang === 'mr' ? 'आपल्या गावात उपक्रम राबवू इच्छिता?' : 'Want to Organize a Drive in Your Village?'}
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-300">
               {lang === 'mr'
                 ? 'आरोग्य शिबीर, झाडे लावणे किंवा शासकीय योजना जनजागृतीसाठी नादरपूर कार्यालयाशी संपर्क साधा.'

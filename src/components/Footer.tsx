@@ -18,9 +18,14 @@ import {
   Youtube,
   Instagram,
   Lock,
+  RotateCcw,
 } from 'lucide-react';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onReplayIntro?: () => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onReplayIntro }) => {
   const { setCurrentRoute, state, lang, siteSettings } = useSanstha();
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -319,6 +324,20 @@ export const Footer: React.FC = () => {
             <button onClick={() => handleNav('sitemap')} className="hover:text-white hover:underline cursor-pointer transition-colors py-1.5 md:py-0">
               {lang === 'mr' ? 'संकेतस्थळ नकाशा' : 'Sitemap'}
             </button>
+            {onReplayIntro && (
+              <>
+                <span className="text-white/20">•</span>
+                <button
+                  type="button"
+                  onClick={onReplayIntro}
+                  data-replay-intro-btn="true"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C69A43]/15 hover:bg-[#C69A43]/25 border border-[#C69A43]/45 text-amber-200 hover:text-white font-semibold cursor-pointer transition-all"
+                >
+                  <RotateCcw className="w-3 h-3 text-[#C69A43] shrink-0" />
+                  <span>{lang === 'mr' ? 'पुन्हा परिचय पहा' : 'Replay Introduction'}</span>
+                </button>
+              </>
+            )}
             <span className="text-white/20">•</span>
             <button
               onClick={() => handleNav('admin')}

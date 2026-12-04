@@ -119,11 +119,11 @@ export const NewsView: React.FC = () => {
                 <Calendar className="w-7 h-7" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-lg font-serif font-bold text-slate-900">
+                <h2 className="text-lg font-serif font-bold text-slate-900">
                   {lang === 'mr'
                     ? 'या निकषानुसार कोणतीही नोंद आढळली नाही'
                     : 'No matching news or events found'}
-                </h3>
+                </h2>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
                   {searchQuery || selectedCategory !== 'सर्व' || filterType !== 'all'
                     ? lang === 'mr'

@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   Building2,
   CheckCircle2,
-  ChevronRight,
   Scale,
   Lock,
   ExternalLink,

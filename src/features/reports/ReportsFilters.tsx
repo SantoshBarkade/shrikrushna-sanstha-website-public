@@ -33,6 +33,11 @@ export const ReportsFilters: React.FC<ReportsFiltersProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            aria-label={
+              lang === 'mr'
+                ? 'अहवालाचे नाव किंवा वर्ष शोधा'
+                : 'Search reports by title, summary, or period'
+            }
             placeholder={
               lang === 'mr'
                 ? 'अहवालाचे नाव किंवा वर्ष शोधा...'

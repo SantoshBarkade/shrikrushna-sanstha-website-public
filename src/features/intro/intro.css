@@ -1,0 +1,178 @@
+@keyframes introKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(-0.5%, -0.3%, 0);
+  }
+}
+
+@keyframes introChromeFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes introCopyEnterForward {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes introCopyEnterBackward {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes introLineReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes introCardFade {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes introRuleDraw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.intro-scene-stage {
+  contain: layout style paint;
+}
+
+.intro-scene-stage h1,
+.intro-scene-stage h2,
+.intro-scene-stage p {
+  text-wrap: wrap;
+}
+
+.intro-chrome-enter {
+  animation: introChromeFade 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-copy-forward {
+  animation: introCopyEnterForward 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-copy-backward {
+  animation: introCopyEnterBackward 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-card-enter {
+  animation: introCardFade 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.intro-kenburns {
+  animation: introKenBurns 20s cubic-bezier(0.25, 0.1, 0.25, 1) 140ms forwards;
+  backface-visibility: hidden;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.intro-kenburns-initial {
+  animation: introKenBurns 20s cubic-bezier(0.25, 0.1, 0.25, 1) 520ms forwards;
+  backface-visibility: hidden;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.intro-stagger-1 {
+  animation: introLineReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.intro-stagger-2 {
+  animation: introLineReveal 380ms cubic-bezier(0.22, 1, 0.36, 1) 50ms both;
+}
+
+.intro-stagger-3 {
+  animation: introLineReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) 105ms both;
+}
+
+.intro-stagger-4 {
+  animation: introLineReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+.intro-rule-draw {
+  transform-origin: left center;
+  animation: introRuleDraw 380ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.intro-heading-shadow {
+  text-shadow: 0 2px 12px rgba(4, 12, 10, 0.68);
+}
+
+.intro-body-shadow {
+  text-shadow: 0 1px 8px rgba(4, 12, 10, 0.72);
+}
+
+.intro-logo-shadow {
+  text-shadow: 0 1px 8px rgba(4, 12, 10, 0.75);
+}
+
+/* Scene 03 deliberate portrait framing: keep all 4 diagonal panels completely visible on phones & portrait tablets */
+.intro-scene3-contained-wrap {
+  display: flex;
+}
+.intro-scene3-fullbleed {
+  display: none;
+}
+
+@media (min-width: 640px) and (min-aspect-ratio: 11/10) {
+  .intro-scene3-contained-wrap {
+    display: none;
+  }
+  .intro-scene3-fullbleed {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-chrome-enter,
+  .intro-copy-forward,
+  .intro-copy-backward,
+  .intro-card-enter,
+  .intro-kenburns,
+  .intro-kenburns-initial,
+  .intro-stagger-1,
+  .intro-stagger-2,
+  .intro-stagger-3,
+  .intro-stagger-4,
+  .intro-rule-draw {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

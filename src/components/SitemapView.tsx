@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   FileCheck2,
   Lock,
-  ChevronRight,
   ArrowRight,
   Compass,
 } from 'lucide-react';

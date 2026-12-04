@@ -6,6 +6,8 @@ interface SansthaLogoProps {
   className?: string;
   showRegBadge?: boolean;
   regNo?: string;
+  compact?: boolean;
+  bare?: boolean;
 }
 
 /**
@@ -63,6 +65,8 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
   className = '',
   showRegBadge = false,
   regNo,
+  compact = false,
+  bare = false,
 }) => {
   if (variant === 'symbol') {
     return (
@@ -99,29 +103,48 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
   const titleColor = isWhite ? 'text-white' : isHeaderLockup ? 'text-[#123D35]' : 'text-[#065096]';
   const subtitleColor = isWhite ? 'text-slate-300' : 'text-[#64748B]';
   const titleSize = isWhite
-    ? 'text-base sm:text-lg xl:text-[19px]'
+    ? compact
+      ? 'text-[13px] min-[375px]:text-[14.5px] sm:text-[15.5px] lg:text-[17.5px] leading-[1.46]'
+      : 'text-base sm:text-lg xl:text-[19px]'
     : showRegBadge
     ? 'text-base sm:text-xl md:text-2xl'
-    : 'text-[12px] min-[360px]:text-[13px] sm:text-[16px] md:text-[17.5px] lg:text-[20px] xl:text-[22px]';
+    : 'text-[11.5px] min-[360px]:text-[12.5px] sm:text-[14px] md:text-[14.5px] lg:text-[15px] xl:text-[16px]';
 
   return (
     <div
       className={`inline-flex items-center ${
-        isHeaderLockup ? 'gap-2 sm:gap-3' : 'gap-2.5 sm:gap-3.5'
+        isHeaderLockup ? 'gap-2 sm:gap-2.5' : 'gap-2.5 sm:gap-3.5'
       } select-none max-w-full min-w-0 ${className}`}
     >
       <div className="shrink-0 flex items-center justify-center">
         {isWhite ? (
-          <div className="p-1.5 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20 shadow-md">
-            <SansthaEmblemSvg size={46} darkBg />
-          </div>
+          bare ? (
+            <SansthaEmblemSvg
+              size={compact ? 38 : 46}
+              className={`${
+                compact ? 'w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10' : ''
+              } drop-shadow-[0_2px_8px_rgba(4,12,10,0.72)]`}
+            />
+          ) : (
+            <div
+              className={`${
+                compact ? 'p-1.5 rounded-xl' : 'p-1.5 rounded-xl'
+              } bg-white/12 backdrop-blur-xs border border-[#C69A43]/40 shadow-md`}
+            >
+              <SansthaEmblemSvg
+                size={compact ? 38 : 46}
+                darkBg
+                className={compact ? 'w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10' : undefined}
+              />
+            </div>
+          )
         ) : (
           <SansthaEmblemSvg
-            size={showRegBadge ? 54 : 44}
+            size={showRegBadge ? 54 : 38}
             className={`shrink-0 ${
               showRegBadge
                 ? 'w-11 h-11 sm:w-[54px] sm:h-[54px]'
-                : 'w-8 h-8 sm:w-10 sm:h-10 lg:w-11 lg:h-11'
+                : 'w-7 h-7 min-[360px]:w-8 min-[360px]:h-8 lg:w-9 lg:h-9'
             }`}
           />
         )}
@@ -130,7 +153,7 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
       {isHeaderLockup && (
         <span
           aria-hidden="true"
-          className="shrink-0 w-[1.5px] self-stretch min-h-[24px] sm:min-h-[34px] my-0.5 bg-[#C69A43]/80 rounded-full"
+          className="shrink-0 w-[1.5px] self-stretch min-h-[24px] sm:min-h-[30px] my-0.5 bg-[#C69A43]/80 rounded-full"
         />
       )}
 
@@ -141,10 +164,11 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
               <span
                 className={`font-serif font-bold leading-[1.42] pt-[2px] tracking-normal ${titleColor} ${titleSize} break-words`}
               >
-                श्रीकृष्ण सांस्कृतिक व ग्रामीण विकास संस्था
+                <span className="block whitespace-nowrap">श्रीकृष्ण सांस्कृतिक व</span>
+                <span className="block whitespace-nowrap">ग्रामीण विकास संस्था</span>
               </span>
               <span
-                className={`hidden min-[560px]:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12.5px] mt-0.5 break-words`}
+                className={`hidden md:block font-sans font-normal leading-[1.35] ${subtitleColor} text-[9px] min-[1360px]:text-[10px] mt-0.5 whitespace-nowrap`}
               >
                 नादरपूर, ता. कन्नड, जि. छत्रपती संभाजीनगर, महाराष्ट्र
               </span>
@@ -152,21 +176,23 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
           ) : (
             <>
               <span
-                className={`font-serif font-bold leading-[1.15] tracking-normal ${titleColor} ${titleSize}`}
+                className={`font-serif font-bold ${isWhite ? 'leading-[1.46] pt-[2px]' : 'leading-[1.42] pt-[1px]'} tracking-normal ${titleColor} ${titleSize}`}
               >
                 श्रीकृष्ण सांस्कृतिक व
               </span>
               <span
-                className={`font-serif font-bold leading-[1.15] tracking-normal ${titleColor} ${titleSize}`}
+                className={`font-serif font-bold ${isWhite ? 'leading-[1.46]' : 'leading-[1.42]'} tracking-normal ${titleColor} ${titleSize}`}
               >
                 ग्रामीण विकास संस्था
               </span>
               <span
-                className={`font-serif font-medium leading-normal ${subtitleColor} ${
+                className={`font-sans font-medium leading-[1.45] ${subtitleColor} ${
                   showRegBadge
                     ? 'text-xs sm:text-sm mt-1'
                     : isWhite
-                    ? 'text-[11.5px] sm:text-xs mt-1'
+                    ? compact
+                      ? 'text-[10.5px] min-[375px]:text-[11px] sm:text-xs mt-0.5 text-[#FAF7F0]/90'
+                      : 'text-[11.5px] sm:text-xs mt-1'
                     : 'hidden sm:block text-[11px] sm:text-xs mt-0.5 truncate'
                 }`}
               >
@@ -182,19 +208,20 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
         ) : isHeaderLockup ? (
           <>
             <span
-              className={`font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} text-[13px] min-[360px]:text-[13.5px] min-[560px]:hidden break-words`}
+              className={`font-serif font-bold leading-[1.35] pt-[1px] tracking-normal ${titleColor} text-[12.5px] min-[360px]:text-[13px] md:hidden break-words`}
             >
               Shrikrushna Sanstha
             </span>
             <span
-              className={`hidden min-[560px]:inline font-serif font-bold leading-[1.32] pt-[1px] tracking-normal ${titleColor} min-[560px]:text-[14px] sm:text-[14.5px] md:text-[15.5px] lg:text-[17.5px] xl:text-[19px] break-words`}
+              className={`hidden md:block font-serif font-bold leading-[1.28] pt-[1px] tracking-tight ${titleColor} text-[12px] min-[1200px]:text-[13px] xl:text-[13.5px] uppercase`}
             >
-              Shrikrushna Sanskrutik &amp; Gramin Vikas Sanstha
+              <span className="block whitespace-nowrap">Shrikrushna Sanskrutik va</span>
+              <span className="block whitespace-nowrap">Gramin Vikas Sanstha</span>
             </span>
             <span
-              className={`hidden min-[560px]:block font-sans font-normal leading-[1.4] ${subtitleColor} text-[11px] lg:text-[12px] mt-0.5 break-words`}
+              className={`hidden md:block font-sans font-normal leading-[1.32] ${subtitleColor} text-[9px] min-[1360px]:text-[9.5px] mt-0.5 whitespace-nowrap`}
             >
-              Nadarpur, Tahsil Kannad, Dist. Chhatrapati Sambhajinagar, Maharashtra
+              Nadarpur, Tq. Kannad, Chh. Sambhajinagar
             </span>
           </>
         ) : (
@@ -202,7 +229,9 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
             <span
               className={`font-serif font-bold leading-tight uppercase tracking-tight ${titleColor} ${
                 isWhite
-                  ? 'text-xs sm:text-sm xl:text-[15px]'
+                  ? compact
+                    ? 'text-[11.5px] min-[375px]:text-xs sm:text-sm xl:text-[15px]'
+                    : 'text-xs sm:text-sm xl:text-[15px]'
                   : showRegBadge
                   ? 'text-sm sm:text-lg md:text-xl'
                   : 'text-[10px] sm:text-sm xl:text-[14.5px]'
@@ -213,7 +242,9 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
             <span
               className={`font-serif font-bold leading-tight uppercase tracking-tight ${titleColor} ${
                 isWhite
-                  ? 'text-xs sm:text-sm xl:text-[15px]'
+                  ? compact
+                    ? 'text-[11.5px] min-[375px]:text-xs sm:text-sm xl:text-[15px]'
+                    : 'text-xs sm:text-sm xl:text-[15px]'
                   : showRegBadge
                   ? 'text-sm sm:text-lg md:text-xl'
                   : 'text-[10px] sm:text-sm xl:text-[14.5px]'
@@ -222,11 +253,13 @@ export const SansthaLogo: React.FC<SansthaLogoProps> = ({
               GRAMIN VIKAS SANSTHA
             </span>
             <span
-              className={`font-sans font-medium leading-normal ${subtitleColor} ${
+              className={`font-sans font-medium leading-[1.35] ${subtitleColor} ${
                 showRegBadge
                   ? 'text-[11px] sm:text-xs mt-1'
                   : isWhite
-                  ? 'text-[11.5px] sm:text-xs mt-1'
+                  ? compact
+                    ? 'text-[10px] min-[375px]:text-[10.5px] sm:text-xs mt-0.5 text-[#F8F5EC]/85'
+                    : 'text-[11.5px] sm:text-xs mt-1'
                   : 'hidden sm:block text-[10px] sm:text-[11px] mt-0.5 truncate'
               }`}
             >
