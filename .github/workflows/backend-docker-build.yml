@@ -1,0 +1,53 @@
+name: Backend Docker Build Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/p0-critical-fixes
+    paths:
+      - 'backend-php-mysql/**'
+      - '.github/workflows/backend-docker-build.yml'
+  pull_request:
+    branches:
+      - feature/p0-critical-fixes
+    paths:
+      - 'backend-php-mysql/**'
+      - '.github/workflows/backend-docker-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-backend-image:
+    name: Build PHP Apache Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend Docker image locally
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend-php-mysql
+          file: ./backend-php-mysql/Dockerfile
+          push: false
+          load: true
+          tags: shrikrushna-backend:validation
+
+      - name: Verify built image extensions and container entrypoint
+        run: |
+          docker image inspect shrikrushna-backend:validation > /dev/null
+          docker run --rm --entrypoint php shrikrushna-backend:validation -r '
+            foreach (["pdo", "pdo_mysql", "mbstring", "fileinfo", "openssl", "json"] as $ext) {
+              if (!extension_loaded($ext)) {
+                fwrite(STDERR, "Missing extension: $ext\n");
+                exit(1);
+              }
+            }
+          '
+          docker run --rm -e PORT=8080 shrikrushna-backend:validation apache2ctl -t

@@ -1,0 +1,38 @@
+# Secrets & environment files
+.env
+.env.*
+
+# Git metadata
+.git
+.git/
+.gitignore
+.gitattributes
+
+# Database backups, SQL dumps & local SQL files
+database/backups/
+*.sql
+*.sql.gz
+*.sql.bak
+*.bak
+*.dump
+
+# Quarantine & user-uploaded media (preserve uploads/.htaccess security rules)
+quarantine/
+uploads/*
+!uploads/.htaccess
+
+# Local dependencies, tests & development/OS artifacts
+vendor/
+node_modules/
+tests/
+*.log
+*.md
+*.zip
+*.pem
+*.key
+*.p12
+*.pfx
+.DS_Store
+Thumbs.db
+Dockerfile
+.dockerignore
